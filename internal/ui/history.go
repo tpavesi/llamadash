@@ -69,7 +69,7 @@ var chartMetrics = map[string][]string{
 }
 
 // chartKeys are the chart keys in priority order.
-var chartKeys = []string{"gen_rate", "power", "gpu_util", "prompt_rate", "gpu_temp", "gpu_mem_pct", "host_cpu"}
+var chartKeys = []string{"gen_rate", "prompt_rate", "gpu_util", "gpu_temp", "power", "gpu_mem_pct", "host_cpu"}
 
 // fetchLong reads the range ending at to for each chart in widths (key -> plot
 // columns): one value per column, NaN where a bucket has no data. It is

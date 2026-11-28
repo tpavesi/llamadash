@@ -133,8 +133,9 @@ A plain 80x24 terminal keeps the essentials:
   joules per token and tokens per Wh. With a price per kWh: cost since start,
   per day and per million generated tokens. With the database: energy, cost,
   generated tokens and requests for today, this month and all time.
-- **Charts**: generation tok/s, power, GPU load, prompt tok/s, GPU
-  temperature, VRAM % and host CPU %, live or over the last hour, day or week.
+- **Charts**: generation and prompt tok/s, GPU load and GPU temperature,
+  power and VRAM %, then host CPU %, two to a row in that order, live or over
+  the last hour, day or week.
 
 Things worth knowing:
 

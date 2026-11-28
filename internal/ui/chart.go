@@ -272,6 +272,16 @@ func (r *renderer) chartSpecs() []chartSpec {
 	deg := r.g.deg + "C"
 	out := []chartSpec{{key: "gen_rate", title: "generation tok/s", unit: "tok/s", ro: rGen, live: s.GenHist,
 		fixed: r.top("gen_rate"), period: iv, from: s.GenHistFrom, starts: s.GenHistStarts, stale: r.serverStale()}}
+	out = append(out, chartSpec{key: "prompt_rate", title: "prompt tok/s", unit: "tok/s", ro: rPrompt, live: s.PromptHist,
+		fixed: r.top("prompt_rate"), period: iv, from: s.GenHistFrom, starts: s.GenHistStarts, stale: r.serverStale()})
+	if util {
+		out = append(out, chartSpec{key: "gpu_util", title: "GPU load", unit: "%", ro: rGood, live: s.GPUUtilHist, fixed: 100,
+			period: gpuIv, from: s.GPUHistFrom, starts: s.GPUHistStarts, stale: r.gpuStale()})
+	}
+	if temp {
+		out = append(out, chartSpec{key: "gpu_temp", title: "GPU temperature", unit: deg, ro: rValue, live: s.GPUTempHist, fixed: 100,
+			period: gpuIv, from: s.GPUHistFrom, starts: s.GPUHistStarts, stale: r.gpuStale()})
+	}
 	if s.HasPower {
 		p := iv
 		if !s.HasCPUPower { // GPU power alone is fresh once per GPU query
@@ -279,16 +289,6 @@ func (r *renderer) chartSpecs() []chartSpec {
 		}
 		out = append(out, chartSpec{key: "power", title: "power", unit: "W", ro: rPower, live: s.PowerHist,
 			fixed: r.top("power"), period: p, from: s.PowerHistFrom, starts: s.PowerHistStarts, stale: r.energyStale()})
-	}
-	if util {
-		out = append(out, chartSpec{key: "gpu_util", title: "GPU load", unit: "%", ro: rGood, live: s.GPUUtilHist, fixed: 100,
-			period: gpuIv, from: s.GPUHistFrom, starts: s.GPUHistStarts, stale: r.gpuStale()})
-	}
-	out = append(out, chartSpec{key: "prompt_rate", title: "prompt tok/s", unit: "tok/s", ro: rPrompt, live: s.PromptHist,
-		fixed: r.top("prompt_rate"), period: iv, from: s.GenHistFrom, starts: s.GenHistStarts, stale: r.serverStale()})
-	if temp {
-		out = append(out, chartSpec{key: "gpu_temp", title: "GPU temperature", unit: deg, ro: rValue, live: s.GPUTempHist, fixed: 100,
-			period: gpuIv, from: s.GPUHistFrom, starts: s.GPUHistStarts, stale: r.gpuStale()})
 	}
 	if mem {
 		out = append(out, chartSpec{key: "gpu_mem_pct", title: "VRAM %", unit: "%", ro: rMem, live: s.GPUMemHist, fixed: 100,

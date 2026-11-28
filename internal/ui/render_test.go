@@ -171,11 +171,11 @@ func TestRenderPortrait(t *testing.T) {
 	}
 
 	// 135x24 is landscape here, so 7 rows are spare: one row of charts (generation
-	// and power side by side, 5 rows each)
+	// and prompt side by side, 5 rows each)
 	o = opts(135, 24, s)
 	ls = lines(stripANSI(Render(s, o)))
-	if chartBodies(ls)["generation tok/s"] != 5 || titleLine(ls, "┌ power") != titleLine(ls, "┌ generation") ||
-		titleLine(ls, "prompt tok/s") >= 0 {
+	if chartBodies(ls)["generation tok/s"] != 5 || titleLine(ls, "┌ prompt tok/s") != titleLine(ls, "┌ generation") ||
+		titleLine(ls, "┌ GPU load") >= 0 {
 		t.Fatalf("135x24:\n%s", strings.Join(ls, "\n"))
 	}
 	// fewer than 6 spare rows: no charts
@@ -244,8 +244,24 @@ func TestGridPlan(t *testing.T) {
 	}
 }
 
-// chartTitles are the grid charts in priority order.
-var chartTitles = []string{"generation tok/s", "power", "GPU load", "prompt tok/s", "GPU temperature", "VRAM %", "host CPU %"}
+// chartTitles are the grid charts in priority order: with two per row, the
+// rows are the two rates, GPU load and temperature, power and VRAM, host CPU.
+var chartTitles = []string{"generation tok/s", "prompt tok/s", "GPU load", "GPU temperature", "power", "VRAM %", "host CPU %"}
+
+func TestChartOrder(t *testing.T) {
+	s := fullSnapshot(t)
+	r := newRenderer(s, opts(160, 120, s))
+	var titles, keys []string
+	for _, c := range r.chartSpecs() {
+		titles, keys = append(titles, c.title), append(keys, c.key)
+	}
+	if got, want := strings.Join(titles, "|"), strings.Join(chartTitles, "|"); got != want {
+		t.Errorf("charts = %s, want %s", got, want)
+	}
+	if got, want := strings.Join(keys, "|"), strings.Join(chartKeys, "|"); got != want {
+		t.Errorf("chartKeys = %s, the charts are %s", want, got)
+	}
+}
 
 func TestChartGridTwoColumns(t *testing.T) {
 	s := fullSnapshot(t)
