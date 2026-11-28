@@ -147,6 +147,9 @@ Things worth knowing:
   older than three poll intervals is dimmed and shows its age ("stale, 12s
   ago"). If the server cannot be reached the header says so and the dashboard
   keeps retrying.
+- Disk I/O counts each physical disk as a whole: partitions, loop devices,
+  RAM disks, LVM and software RAID volumes and optical drives are left out, so
+  nothing is counted twice. Network file systems are not included.
 - On a short screen, panels are dropped in this order: charts first, then
   Recent requests, Containers, the llama-server panel, Host, the Energy totals
   and cost line; after that the Requests table shrinks and the GPU and Energy
@@ -523,6 +526,7 @@ The database in `/var/lib/llamadash/` is not deleted by this. Delete it with
 | Requests panel shows a hint instead of slots | The server was started with `--no-slots`, or it needs an API key (`--api-key`). |
 | No queue depth or server totals | `/metrics` is off; start the server with `--metrics` (step 2). |
 | A chart's scale is far too tall | A spike raised it, and the raised top is remembered. Delete the chart's `LLAMADASH_AXIS_*` line from the settings file and restart (see Charts). |
+| No disk I/O chart | It needs a local server (or `--gpu`) and a physical disk in `/proc/diskstats` (`sd*`, `nvme*`, `vd*`, `xvd*`, `hd*`, `mmcblk*`). It appears after the second poll, because a rate needs two readings. Over 1h, 24h or 7d, the time before the upgrade to 0.3.0 has no data. |
 | No cost figures | No price is set; there is no built-in default. Set `--kwh-price` and `--currency`, or the settings file (step 5). |
 | No GPU panel | `nvidia-smi` is not on the `PATH` of the user running the dashboard, the GPU is not NVIDIA, or `--url` is not a loopback address (add `--gpu`). |
 | Power shows GPU only, cost line says `(gpu, ...)` | CPU package power needs root, and a CPU with RAPL counters. |

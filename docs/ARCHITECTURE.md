@@ -155,7 +155,10 @@ sizes, fetches history off the UI goroutine, and calls `Render`.
   marker when colour is off. Only glyphs the Linux console font has are used.
 - **Charts** (`chart.go`, `scales.go`). One sample per column. The top of a
   chart's scale is fixed: the power supply wattage for power, the measured peak
-  for token rates, 100 for percentages. `ui.Scales` lives in the model; a value
+  for token rates and disk throughput, 100 for percentages. The grid order
+  (`chartSpecs`, `chartKeys`) is two per row: the two token rates, GPU load and
+  temperature, power and VRAM, disk I/O and host CPU; charts are dropped from
+  the end when the screen is short. `ui.Scales` lives in the model; a value
   above the top raises it for the session and reports the change so it can be
   saved.
 - **Pause** freezes the displayed snapshot and its clock. Collection and
