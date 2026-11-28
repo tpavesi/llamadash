@@ -39,7 +39,7 @@ place.
 | Recent requests | the last finished requests with tokens, cache share, duration, tok/s, time to first token | nothing extra |
 | Throughput | generation and prompt tokens per second, totals, queue depth | queue depth: server started with `--metrics` |
 | GPU | load, VRAM, temperature, power, fan, per GPU | NVIDIA GPU with `nvidia-smi` |
-| Host | CPU, load, CPU temperature, RAM, swap, free disk | dashboard runs on the server |
+| Host | CPU, load, CPU temperature, RAM, swap, free disk, disk throughput | dashboard runs on the server |
 | Fans | CPU and case fan speeds; a fan that stops is flagged | a loaded hardware-monitoring driver for the motherboard (see Troubleshooting) |
 | llama-server process | CPU, memory and threads of the server process | dashboard runs on the server |
 | Containers | a green, amber or red light for every Docker container; amber means still starting | `docker`, as root or a `docker` group member |
@@ -134,8 +134,9 @@ A plain 80x24 terminal keeps the essentials:
   per day and per million generated tokens. With the database: energy, cost,
   generated tokens and requests for today, this month and all time.
 - **Charts**: generation and prompt tok/s, GPU load and GPU temperature,
-  power and VRAM %, then host CPU %, two to a row in that order, live or over
-  the last hour, day or week.
+  power and VRAM %, disk I/O and host CPU %, two to a row in that order, live
+  or over the last hour, day or week. Disk I/O is what the machine's physical
+  disks read and write together, in MB/s (1 MB = 1000000 bytes).
 
 Things worth knowing:
 
@@ -572,8 +573,9 @@ frame and exits.
 | `--frame COLSxROWS` | none | print one dashboard frame of that size and exit, e.g. `--frame 135x120` |
 | `--version` | | print the version and exit |
 
-Four settings have no flag: `LLAMADASH_AXIS_POWER_W`,
-`LLAMADASH_AXIS_GEN_TPS` and `LLAMADASH_AXIS_PROMPT_TPS`, the chart tops
+Five settings have no flag: `LLAMADASH_AXIS_POWER_W`,
+`LLAMADASH_AXIS_GEN_TPS`, `LLAMADASH_AXIS_PROMPT_TPS` and
+`LLAMADASH_AXIS_DISK_MBS`, the chart tops
 llamadash learns and writes into the settings file itself (any number above 0
 and at most 1000000000; see Charts), and `LLAMADASH_KNOWN_FANS`, the fans it
 has seen spinning, written the same way and at the same times. Unlike the
@@ -631,18 +633,19 @@ from the end of the list. The header shows the range: `range live`, or
 - Percent and temperature charts (GPU load, VRAM %, host CPU %, GPU
   temperature) always use a fixed 0 to 100 scale.
 
-**Chart scales.** The power, generation tok/s and prompt tok/s charts also
-have a fixed top, so the same bar height always means the same watts or
-tokens per second; the top is the label at the top of the axis, and the
-Throughput panel's gen and prompt bars use the same one. A token chart's top
-is the highest rate measured: rounded up to a whole number (below 10 to one
+**Chart scales.** The power, generation tok/s, prompt tok/s and disk I/O
+charts also have a fixed top, so the same bar height always means the same
+watts, tokens per second or MB/s; the top is the label at the top of the axis, and the
+Throughput panel's gen and prompt bars use the same one. A token chart's top,
+and the disk chart's, is the highest rate measured: rounded up to a whole number (below 10 to one
 decimal), raised whenever a higher reading, live or from the history,
 appears. The power chart's top is the power supply's wattage
 (`--psu-watts`); without it, or when the draw goes above it, it is the
 highest draw measured rounded up to the next 10 W. A top never comes down
 during a run, and it is the same for every range. Raised tops are remembered for the next run:
-llamadash writes them as `LLAMADASH_AXIS_POWER_W`, `LLAMADASH_AXIS_GEN_TPS`
-and `LLAMADASH_AXIS_PROMPT_TPS` into the settings file it read (the
+llamadash writes them as `LLAMADASH_AXIS_POWER_W`, `LLAMADASH_AXIS_GEN_TPS`,
+`LLAMADASH_AXIS_PROMPT_TPS` and `LLAMADASH_AXIS_DISK_MBS` into the settings
+file it read (the
 `--config` file, else the user's file, else `/etc/llamadash.conf`), at most
 every 30 seconds and on quit. It changes only those lines, keeps the file's
 permissions, and writes nothing without a settings file, for `--once` or
@@ -691,7 +694,7 @@ is written when you quit.
 
 | Table | Holds |
 | --- | --- |
-| `samples` | one row per 10 s window, `at` in unix ms: generation and prompt tok/s, slots processing and queued, GPU and CPU watts, GPU load, VRAM %, GPU temperature, host CPU, host memory, process CPU and RSS; a missing reading is NULL |
+| `samples` | one row per 10 s window, `at` in unix ms: generation and prompt tok/s, slots processing and queued, GPU and CPU watts, GPU load, VRAM %, GPU temperature, host CPU, host memory, process CPU and RSS, disk throughput in MB/s; a missing reading is NULL |
 | `requests` | one row per finished request: time, slot, task, prompt tokens, cache share, generated tokens, duration, time to first token, tok/s, whether the figures are approximate |
 | `daily` | one row per local day: generated and prompt tokens, requests, GPU and CPU Wh, cost, and how many of those Wh the cost already covers |
 | `tariff` | the price and currency, each time it changed |

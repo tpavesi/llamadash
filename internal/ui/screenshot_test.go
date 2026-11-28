@@ -65,6 +65,8 @@ func TestWriteScreenshots(t *testing.T) {
 					vals[i] = 92
 				case "host_cpu":
 					vals[i] = 2 + 9*load
+				case "disk_io":
+					vals[i] = 3 + 150*load*(0.3+0.7*math.Abs(math.Sin(float64(i)*0.6)))
 				}
 				if x > 0.52 && x < 0.56 {
 					vals[i] = math.NaN()
@@ -91,7 +93,7 @@ func TestWriteScreenshots(t *testing.T) {
 		s := demo()
 		// the tops a few days of use would have learned, the power chart's from the PSU
 		o := Options{Width: sh.w, Height: sh.h, Interval: time.Second, Now: s.At, History: true, Range: sh.rng,
-			Scales: Scales{PowerW: 1000, GenTPS: 92, PromptTPS: 1460}}
+			Scales: Scales{PowerW: 1000, GenTPS: 92, PromptTPS: 1460, DiskMBs: 180}}
 		if sh.rng.long() {
 			o.LongAt, o.Long = s.At, long(s, o)
 		}

@@ -100,6 +100,7 @@ type Snapshot struct {
 	HasCPUTemp       bool              // a CPU temperature sensor was read
 	HwmonAt          time.Time         // last successful hardware-monitor read (Fans, CPUTempC)
 	HostCPUHist      []float64         // max 300; one sample per host read with a CPU figure
+	DiskIOHist       []float64         // max 300; MB/s read and written, one sample per host read with a disk rate
 	GPUUtilHist      []float64         // max 300; one sample per GPU result taken: mean util
 	GPUMemHist       []float64         // total VRAM used / total, percent
 	GPUTempHist      []float64         // hottest GPU
@@ -111,10 +112,12 @@ type Snapshot struct {
 	PowerHistFrom   time.Time
 	GPUHistFrom     time.Time // GPUUtilHist, GPUMemHist, GPUTempHist
 	HostCPUHistFrom time.Time
+	DiskIOHistFrom  time.Time
 
 	// When each sample's period began, oldest first, one per sample of the rings
 	// above (a chart showing only the newest samples states their span from these).
 	GenHistStarts, PowerHistStarts, GPUHistStarts, HostCPUHistStarts []time.Time
+	DiskIOHistStarts                                                 []time.Time
 
 	HasPower       bool      // any power source present
 	PowerW         float64   // total: GPU + CPU, latest sample

@@ -664,10 +664,10 @@ func TestMissingReadingsAreNoData(t *testing.T) {
 	s, _, _ := openTest(t, config{})
 	nan := math.NaN()
 	s.AddSample(Sample{At: base, GenRate: 5, GPUPowerW: nan, CPUPowerW: nan, GPUUtil: nan, GPUMemPct: nan,
-		GPUTempC: nan, HostCPUPct: nan, ProcCPUPct: nan}) // HasHostMem, HasProcRSS false
+		GPUTempC: nan, HostCPUPct: nan, ProcCPUPct: nan, DiskMBs: nan}) // HasHostMem, HasProcRSS false
 	s.AddSample(Sample{At: base.Add(time.Minute), GenRate: 5, GPUPowerW: 300, CPUPowerW: 100, GPUUtil: 50,
 		GPUMemPct: 90, GPUTempC: 60, HostCPUPct: 3, HostMemUsedKB: 1000, HasHostMem: true, ProcCPUPct: 100,
-		ProcRSSKB: 2000, HasProcRSS: true})
+		ProcRSSKB: 2000, HasProcRSS: true, DiskMBs: 12.5})
 	mustFlush(t, s)
 	from, to := base.Add(-time.Second), base.Add(2*time.Minute)
 	for _, m := range sampleCols {

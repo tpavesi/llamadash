@@ -8,13 +8,14 @@ import (
 )
 
 // schemaVersion is the PRAGMA user_version this build writes and understands.
-const schemaVersion = 2
+const schemaVersion = 3
 
 // sampleCols are the samples columns after `at`, in Sample field order. They are the
 // whitelist of Series metric names.
 var sampleCols = []string{
 	"gen_rate", "prompt_rate", "processing", "queued", "gpu_w", "cpu_w",
 	"gpu_util", "gpu_mem_pct", "gpu_temp", "host_cpu", "host_mem_kb", "proc_cpu", "proc_rss_kb",
+	"disk_mbs",
 }
 
 // seriesCol maps an accepted metric name to its column (the same string, never caller input).
@@ -58,6 +59,12 @@ var schemaV2 = []string{
 		WHERE cost > 0 AND COALESCE((SELECT price FROM tariff ORDER BY at DESC LIMIT 1), 0) > 0`,
 }
 
+// schemaV3 adds samples.disk_mbs: megabytes read and written per second, all
+// physical disks together. Older rows have no reading.
+var schemaV3 = []string{
+	`ALTER TABLE samples ADD COLUMN disk_mbs REAL`,
+}
+
 // checkVersion reads user_version without writing anything and rejects a newer schema.
 func checkVersion(ctx context.Context, c *sql.Conn, path string) (int, error) {
 	var v int
@@ -93,6 +100,9 @@ func migrate(ctx context.Context, c *sql.Conn, v int) error {
 	}
 	if v < 2 {
 		steps = append(steps, schemaV2...)
+	}
+	if v < 3 {
+		steps = append(steps, schemaV3...)
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q); err != nil {

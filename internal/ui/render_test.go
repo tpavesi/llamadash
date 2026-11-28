@@ -245,8 +245,10 @@ func TestGridPlan(t *testing.T) {
 }
 
 // chartTitles are the grid charts in priority order: with two per row, the
-// rows are the two rates, GPU load and temperature, power and VRAM, host CPU.
-var chartTitles = []string{"generation tok/s", "prompt tok/s", "GPU load", "GPU temperature", "power", "VRAM %", "host CPU %"}
+// rows are the two rates, GPU load and temperature, power and VRAM, disk I/O
+// and host CPU.
+var chartTitles = []string{"generation tok/s", "prompt tok/s", "GPU load", "GPU temperature", "power", "VRAM %",
+	"disk I/O MB/s", "host CPU %"}
 
 func TestChartOrder(t *testing.T) {
 	s := fullSnapshot(t)

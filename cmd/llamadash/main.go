@@ -51,6 +51,7 @@ type options struct {
 	axisPower   float64  // learned chart tops from the settings; 0 = not set
 	axisGen     float64
 	axisPrompt  float64
+	axisDisk    float64
 	confFile    string         // the settings file learned tops are written to; "" = none
 	knownFans   []string       // fans seen spinning in earlier runs (LLAMADASH_KNOWN_FANS)
 	onNewFans   func([]string) // the live dashboard's saver; nil: not saved
@@ -62,7 +63,7 @@ type options struct {
 // scales are the chart tops to start from: the power chart goes to the larger of
 // the power supply's wattage and the learned power top.
 func (o options) scales() ui.Scales {
-	return ui.Scales{PowerW: max(o.psuWatts, o.axisPower), GenTPS: o.axisGen, PromptTPS: o.axisPrompt}
+	return ui.Scales{PowerW: max(o.psuWatts, o.axisPower), GenTPS: o.axisGen, PromptTPS: o.axisPrompt, DiskMBs: o.axisDisk}
 }
 
 func main() {
@@ -220,7 +221,8 @@ func scaleArgs(o *options, psu string, env func(string) string, stderr io.Writer
 	for _, a := range []struct {
 		key string
 		dst *float64
-	}{{"LLAMADASH_AXIS_POWER_W", &o.axisPower}, {"LLAMADASH_AXIS_GEN_TPS", &o.axisGen}, {"LLAMADASH_AXIS_PROMPT_TPS", &o.axisPrompt}} {
+	}{{"LLAMADASH_AXIS_POWER_W", &o.axisPower}, {"LLAMADASH_AXIS_GEN_TPS", &o.axisGen}, {"LLAMADASH_AXIS_PROMPT_TPS", &o.axisPrompt},
+		{"LLAMADASH_AXIS_DISK_MBS", &o.axisDisk}} {
 		v := env(a.key)
 		if v == "" {
 			continue

@@ -76,6 +76,8 @@ type localSensors struct {
 	gpuMemHist  *stats.Ring
 	gpuTempHist *stats.Ring
 	hostSpan    *spanRing
+	diskIOHist  *stats.Ring // MB/s
+	diskSpan    *spanRing
 	gpuSpan     *spanRing // the GPU rings, pushed together
 }
 
@@ -108,6 +110,7 @@ func (c *Collector) initLocal() {
 	l.hostCPUHist, l.gpuUtilHist = stats.NewRing(histLen), stats.NewRing(histLen)
 	l.gpuMemHist, l.gpuTempHist = stats.NewRing(histLen), stats.NewRing(histLen)
 	l.hostSpan, l.gpuSpan = newSpanRing(histLen), newSpanRing(histLen)
+	l.diskIOHist, l.diskSpan = stats.NewRing(histLen), newSpanRing(histLen)
 }
 
 // hostDue, procDue and hwmonDue report whether each source should be read in this poll.
@@ -170,6 +173,10 @@ func (c *Collector) applyLocal(r localResult, now time.Time) {
 			if h.HasCPU {
 				l.hostCPUHist.Push(h.CPUPct)
 				l.hostSpan.push(now)
+			}
+			if h.HasDiskIO {
+				l.diskIOHist.Push(h.DiskBps / bytesPerMB)
+				l.diskSpan.push(now)
 			}
 		}
 	}
@@ -308,6 +315,7 @@ func (c *Collector) fillLocal(snap *Snapshot) {
 		snap.CPUTempC, snap.HasCPUTemp = l.hw.tempC, l.hw.hasTemp
 	}
 	snap.HostCPUHist, snap.HostCPUHistFrom, snap.HostCPUHistStarts = l.hostCPUHist.Values(), l.hostSpan.from(), l.hostSpan.values()
+	snap.DiskIOHist, snap.DiskIOHistFrom, snap.DiskIOHistStarts = l.diskIOHist.Values(), l.diskSpan.from(), l.diskSpan.values()
 	snap.GPUHistFrom, snap.GPUHistStarts = l.gpuSpan.from(), l.gpuSpan.values()
 	snap.GPUUtilHist, snap.GPUMemHist, snap.GPUTempHist = l.gpuUtilHist.Values(), l.gpuMemHist.Values(), l.gpuTempHist.Values()
 }

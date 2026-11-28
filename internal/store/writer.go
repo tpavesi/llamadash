@@ -108,7 +108,7 @@ func writeBatch(ctx context.Context, c *sql.Conn, b batch) error {
 	if len(b.samples) > 0 {
 		st, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO samples(at, gen_rate, prompt_rate,
 			processing, queued, gpu_w, cpu_w, gpu_util, gpu_mem_pct, gpu_temp, host_cpu, host_mem_kb,
-			proc_cpu, proc_rss_kb) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			proc_cpu, proc_rss_kb, disk_mbs) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -117,7 +117,8 @@ func writeBatch(ctx context.Context, c *sql.Conn, b batch) error {
 			if _, err := st.ExecContext(ctx, x.At.UnixMilli(), orNull(x.GenRate), orNull(x.PromptRate), x.Processing,
 				x.Queued, orNull(x.GPUPowerW), orNull(x.CPUPowerW), orNull(x.GPUUtil), orNull(x.GPUMemPct),
 				orNull(x.GPUTempC), orNull(x.HostCPUPct), uintOrNull(x.HostMemUsedKB, x.HasHostMem),
-				orNull(x.ProcCPUPct), uintOrNull(x.ProcRSSKB, x.HasProcRSS)); err != nil {
+				orNull(x.ProcCPUPct), uintOrNull(x.ProcRSSKB, x.HasProcRSS),
+				orNull(x.DiskMBs)); err != nil {
 				return err
 			}
 		}

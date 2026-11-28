@@ -38,6 +38,7 @@ const (
 	suspendGap    = 60 * time.Second // a longer gap between polls closes the window at its last poll
 	totalsEvery   = 10 * time.Second // between background Totals reads
 	minPerMTokens = 1000             // generated tokens below which PerMTok is 0
+	bytesPerMB    = 1e6              // disk throughput is kept in MB/s
 	maxWindowReqs = 256              // finished requests held per window
 )
 
@@ -55,6 +56,8 @@ type history struct {
 	gen, prompt          float64 // sums over the window's polls
 	gpuW, cpuW           float64
 	hostCPU, procCPU     float64
+	disk                 float64 // MB/s
+	nDisk                int
 	nGPUW, nCPUW         int
 	nHostCPU, nProcCPU   int
 	latest               store.Sample // the window's latest values, for the fields that are not averaged
@@ -298,6 +301,10 @@ func (c *Collector) addToWindow(snap *Snapshot, now time.Time, poll store.Usage,
 		h.hostCPU += snap.Host.CPUPct
 		h.nHostCPU++
 	}
+	if snap.Host != nil && snap.Host.HasDiskIO {
+		h.disk += snap.Host.DiskBps / bytesPerMB
+		h.nDisk++
+	}
 	if snap.Proc != nil && snap.Proc.HasCPU {
 		h.procCPU += snap.Proc.CPUPct
 		h.nProcCPU++
@@ -328,6 +335,7 @@ func (c *Collector) flushWindow(end time.Time) {
 	x.GenRate, x.PromptRate = mean(h.gen, h.n), mean(h.prompt, h.n)
 	x.GPUPowerW, x.CPUPowerW = mean(h.gpuW, h.nGPUW), mean(h.cpuW, h.nCPUW)
 	x.HostCPUPct, x.ProcCPUPct = mean(h.hostCPU, h.nHostCPU), mean(h.procCPU, h.nProcCPU)
+	x.DiskMBs = mean(h.disk, h.nDisk)
 	rec.AddSample(x)
 	for _, f := range h.requests {
 		rec.AddRequest(f)
@@ -346,6 +354,7 @@ func (c *Collector) resetWindow() {
 	h.open, h.n = false, 0
 	h.gen, h.prompt, h.gpuW, h.cpuW, h.hostCPU, h.procCPU = 0, 0, 0, 0, 0, 0
 	h.nGPUW, h.nCPUW, h.nHostCPU, h.nProcCPU = 0, 0, 0, 0
+	h.disk, h.nDisk = 0, 0
 	h.usage, h.requests = store.Usage{}, nil
 }
 

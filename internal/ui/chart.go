@@ -294,6 +294,10 @@ func (r *renderer) chartSpecs() []chartSpec {
 		out = append(out, chartSpec{key: "gpu_mem_pct", title: "VRAM %", unit: "%", ro: rMem, live: s.GPUMemHist, fixed: 100,
 			period: gpuIv, from: s.GPUHistFrom, starts: s.GPUHistStarts, stale: r.gpuStale()})
 	}
+	if s.Host != nil && s.Host.HasDiskIO {
+		out = append(out, chartSpec{key: "disk_io", title: "disk I/O MB/s", unit: "MB/s", ro: rValue, live: s.DiskIOHist,
+			fixed: r.top("disk_io"), period: iv, from: s.DiskIOHistFrom, starts: s.DiskIOHistStarts, stale: r.staleTag(s.HostAt, iv)})
+	}
 	if s.Host != nil && s.Host.HasCPU {
 		out = append(out, chartSpec{key: "host_cpu", title: "host CPU %", unit: "%", ro: rGood, live: s.HostCPUHist, fixed: 100,
 			period: iv, from: s.HostCPUHistFrom, starts: s.HostCPUHistStarts, stale: r.staleTag(s.HostAt, iv)})

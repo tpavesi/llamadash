@@ -9,16 +9,17 @@ import (
 )
 
 // Scales are the tops of the charts whose top is learned: power, generation and
-// prompt tokens per second (the percent and temperature charts are fixed at 100).
+// prompt tokens per second, and disk throughput in MB/s (the percent and
+// temperature charts are fixed at 100).
 // A top only ever goes up: a value above it raises it to roundTop of the value,
 // the measured peak rounded up a little. Zero means no top yet: the chart goes
 // to roundTop of the largest value drawn.
 type Scales struct {
-	PowerW, GenTPS, PromptTPS float64
+	PowerW, GenTPS, PromptTPS, DiskMBs float64
 }
 
 // scaleKeys are the chart keys with a learned top.
-var scaleKeys = []string{"power", "gen_rate", "prompt_rate"}
+var scaleKeys = []string{"power", "gen_rate", "prompt_rate", "disk_io"}
 
 // get returns the top of chart key (0 for a chart without a learned top).
 func (sc Scales) get(key string) float64 {
@@ -29,6 +30,8 @@ func (sc Scales) get(key string) float64 {
 		return sc.GenTPS
 	case "prompt_rate":
 		return sc.PromptTPS
+	case "disk_io":
+		return sc.DiskMBs
 	}
 	return 0
 }
@@ -41,6 +44,8 @@ func (sc *Scales) set(key string, v float64) {
 		sc.GenTPS = v
 	case "prompt_rate":
 		sc.PromptTPS = v
+	case "disk_io":
+		sc.DiskMBs = v
 	}
 }
 
@@ -63,6 +68,7 @@ func (sc *Scales) raise(s collect.Snapshot, long map[string][]float64) bool {
 const (
 	maxPowerTop = 100_000   // W, as for --psu-watts
 	maxRateTop  = 1_000_000 // tok/s
+	maxDiskTop  = 1_000_000 // MB/s
 )
 
 // scaleMax is the largest plausible value of chart key in the snapshot (the
@@ -78,6 +84,12 @@ func scaleMax(key string, s collect.Snapshot, long []float64) float64 {
 		ceiling, vals = maxRateTop, [][]float64{{s.GenRate}, s.GenHist, long}
 	case "prompt_rate":
 		ceiling, vals = maxRateTop, [][]float64{{s.PromptRate}, s.PromptHist, long}
+	case "disk_io":
+		var now float64
+		if s.Host != nil && s.Host.HasDiskIO {
+			now = s.Host.DiskBps / bytesPerMB
+		}
+		ceiling, vals = maxDiskTop, [][]float64{{now}, s.DiskIOHist, long}
 	default:
 		return 0
 	}
@@ -93,8 +105,8 @@ func scaleMax(key string, s collect.Snapshot, long []float64) float64 {
 }
 
 // roundTop is the top for peak v of chart key: power rounded up to the next
-// 10 W; tokens per second rounded up to a whole number, or below 10 to one
-// decimal. 0 for v <= 0 and for NaN or infinite v. (The small allowance keeps an
+// 10 W; tokens per second and MB/s rounded up to a whole number, or below 10 to
+// one decimal. 0 for v <= 0 and for NaN or infinite v. (The small allowance keeps an
 // exact 580 W or 0.3 tok/s from going up a step through float rounding.)
 func roundTop(key string, v float64) float64 {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
@@ -109,6 +121,9 @@ func roundTop(key string, v float64) float64 {
 	}
 	return math.Ceil(v*10-eps) / 10
 }
+
+// bytesPerMB converts the host's bytes per second to the MB/s the disk chart shows.
+const bytesPerMB = 1e6
 
 // axisNum formats a fixed axis value: whole above 100, else without trailing zeros.
 func axisNum(v float64) string {

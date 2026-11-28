@@ -175,12 +175,12 @@ func TestScaleSaverWritesTheFile(t *testing.T) {
 }
 
 func TestScaleSettings(t *testing.T) {
-	p := writeConf(t, "LLAMADASH_PSU_WATTS=850\nLLAMADASH_AXIS_POWER_W=1200\nLLAMADASH_AXIS_GEN_TPS=87.5\nLLAMADASH_AXIS_PROMPT_TPS=1500\n")
+	p := writeConf(t, "LLAMADASH_PSU_WATTS=850\nLLAMADASH_AXIS_POWER_W=1200\nLLAMADASH_AXIS_GEN_TPS=87.5\nLLAMADASH_AXIS_PROMPT_TPS=1500\nLLAMADASH_AXIS_DISK_MBS=420\n")
 	o, _, code := parseArgs([]string{"--config", p}, envFn(nil), &bytes.Buffer{})
 	if code != -1 || o.psuWatts != 850 || o.axisPower != 1200 || o.axisGen != 87.5 || o.axisPrompt != 1500 || o.confFile != p {
 		t.Fatalf("code %d %+v", code, o)
 	}
-	if sc := o.scales(); sc != (ui.Scales{PowerW: 1200, GenTPS: 87.5, PromptTPS: 1500}) {
+	if sc := o.scales(); sc != (ui.Scales{PowerW: 1200, GenTPS: 87.5, PromptTPS: 1500, DiskMBs: 420}) {
 		t.Fatalf("scales %+v", sc)
 	}
 	// flag > env > file for the PSU
@@ -285,10 +285,11 @@ func TestOnceWritesNoSettings(t *testing.T) {
 // A top the reader would reject is never written.
 func TestScaleSaverSkipsInvalidTops(t *testing.T) {
 	s, _, rec := newTestSaver(0)
-	s.Offer(ui.Scales{PowerW: math.Inf(1), GenTPS: 1e12, PromptTPS: 800})
+	s.Offer(ui.Scales{PowerW: math.Inf(1), GenTPS: 1e12, PromptTPS: 800, DiskMBs: 350})
 	waitWrite(t, rec)
 	s.Close()
-	if got := rec.last(); len(got) != 1 || got[0] != (numVal("LLAMADASH_AXIS_PROMPT_TPS", 800)) {
+	if got := rec.last(); len(got) != 2 || got[0] != (numVal("LLAMADASH_AXIS_PROMPT_TPS", 800)) ||
+		got[1] != (numVal("LLAMADASH_AXIS_DISK_MBS", 350)) {
 		t.Fatalf("wrote %v", got)
 	}
 }

@@ -229,7 +229,7 @@ func TestWindowWithoutReadingsIsNoData(t *testing.T) {
 	}
 	x := rec.samples[0]
 	for name, v := range map[string]float64{"gpu_w": x.GPUPowerW, "cpu_w": x.CPUPowerW, "gpu_util": x.GPUUtil,
-		"gpu_mem_pct": x.GPUMemPct, "gpu_temp": x.GPUTempC, "host_cpu": x.HostCPUPct, "proc_cpu": x.ProcCPUPct} {
+		"gpu_mem_pct": x.GPUMemPct, "gpu_temp": x.GPUTempC, "host_cpu": x.HostCPUPct, "proc_cpu": x.ProcCPUPct, "disk_mbs": x.DiskMBs} {
 		if !math.IsNaN(v) {
 			t.Errorf("%s = %v, want NaN", name, v)
 		}
@@ -247,7 +247,7 @@ func TestWindowWithReadings(t *testing.T) {
 		c.GPUQuery = powerSeq([]gpu.GPU{{PowerW: 300, HasPower: true, UtilPct: 50, HasUtil: true, TempC: 60, HasTemp: true,
 			MemUsedMiB: 10, MemTotalMiB: 20}})
 		c.CPUPower = cpuStub(nil, 100, 100, true, nil)
-		c.Host = hostStub(nil, host.Info{CPUPct: 4, HasCPU: true, MemTotalKB: 100, MemAvailKB: 40}, nil)
+		c.Host = hostStub(nil, host.Info{CPUPct: 4, HasCPU: true, MemTotalKB: 100, MemAvailKB: 40, DiskBps: 25e6, HasDiskIO: true}, nil)
 		c.Proc = procStub(nil, procstat.Info{PID: 1, CPUPct: 90, HasCPU: true, RSSKB: 7}, nil)
 	})
 	for i := 0; i <= 10; i++ {
@@ -258,7 +258,7 @@ func TestWindowWithReadings(t *testing.T) {
 	}
 	x := rec.samples[0]
 	if x.GPUPowerW != 300 || x.CPUPowerW != 100 || x.GPUUtil != 50 || x.GPUTempC != 60 || x.GPUMemPct != 50 ||
-		x.HostCPUPct != 4 || !x.HasHostMem || x.HostMemUsedKB != 60 || x.ProcCPUPct != 90 || !x.HasProcRSS || x.ProcRSSKB != 7 {
+		x.HostCPUPct != 4 || x.DiskMBs != 25 || !x.HasHostMem || x.HostMemUsedKB != 60 || x.ProcCPUPct != 90 || !x.HasProcRSS || x.ProcRSSKB != 7 {
 		t.Errorf("sample %+v", x)
 	}
 }

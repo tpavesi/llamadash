@@ -216,7 +216,7 @@ func TestRenderPlainNewLines(t *testing.T) {
 	out := RenderPlain(s)
 	for _, want := range []string{
 		"recent 12 finished, latest " + s.Recent[0].At.Local().Format("15:04:05") + " slot 0  prompt 131.7k (97% cached)  generated 300  4.4s  83.4 tok/s  ttft 0.8s",
-		"host cpu 3% of 64 cores  load 1.14 1.15 1.10  ram 18.6/251.5 GB  swap 0.0/1.0 GB  disk / 1.5T free of 1.8T",
+		"host cpu 3% of 64 cores  load 1.14 1.15 1.10  ram 18.6/251.5 GB  swap 0.0/1.0 GB  disk / 1.5T free of 1.8T  disk io 42.5 MB/s",
 		"process pid 115429  cpu 105% (of one core)  mem 11.7 GB  threads 103",
 		"container llama-server-main  running  unhealthy  up 3h12m  restarts 0",
 		"cost 46p since start  GBP 3.48/day at average draw  47p per 1M tokens  (gpu+cpu, 30.31p/kWh)",

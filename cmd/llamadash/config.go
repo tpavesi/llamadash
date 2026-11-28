@@ -31,6 +31,7 @@ var configKeys = map[string]bool{
 	"LLAMADASH_AXIS_POWER_W":    true,
 	"LLAMADASH_AXIS_GEN_TPS":    true,
 	"LLAMADASH_AXIS_PROMPT_TPS": true,
+	"LLAMADASH_AXIS_DISK_MBS":   true,
 	"LLAMADASH_KNOWN_FANS":      true, // also written by llamadash (see knownfans.go)
 }
 

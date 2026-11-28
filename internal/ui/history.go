@@ -65,11 +65,11 @@ type SeriesSource interface {
 var chartMetrics = map[string][]string{
 	"gen_rate": {"gen_rate"}, "power": {"gpu_w", "cpu_w"}, "gpu_util": {"gpu_util"},
 	"prompt_rate": {"prompt_rate"}, "gpu_temp": {"gpu_temp"}, "gpu_mem_pct": {"gpu_mem_pct"},
-	"host_cpu": {"host_cpu"},
+	"host_cpu": {"host_cpu"}, "disk_io": {"disk_mbs"},
 }
 
 // chartKeys are the chart keys in priority order.
-var chartKeys = []string{"gen_rate", "prompt_rate", "gpu_util", "gpu_temp", "power", "gpu_mem_pct", "host_cpu"}
+var chartKeys = []string{"gen_rate", "prompt_rate", "gpu_util", "gpu_temp", "power", "gpu_mem_pct", "disk_io", "host_cpu"}
 
 // fetchLong reads the range ending at to for each chart in widths (key -> plot
 // columns): one value per column, NaN where a bucket has no data. It is

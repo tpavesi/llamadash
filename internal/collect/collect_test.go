@@ -797,6 +797,31 @@ func TestLocalSensorsLoopbackOnly(t *testing.T) {
 	if len(snap.HostCPUHist) != 3 || snap.HostCPUHist[2] != 42 {
 		t.Fatalf("HostCPUHist = %v", snap.HostCPUHist)
 	}
+	if len(snap.DiskIOHist) != 0 || !snap.DiskIOHistFrom.IsZero() {
+		t.Fatalf("no disk reading, yet DiskIOHist = %v from %v", snap.DiskIOHist, snap.DiskIOHistFrom)
+	}
+}
+
+// The disk ring holds MB/s, one sample per host read that has a disk rate.
+func TestDiskIOHistory(t *testing.T) {
+	var n int32
+	c := newC("http://127.0.0.1:1", func(c *Config) {
+		c.GPU = GPUAuto
+		c.Host = func() (host.Info, error) {
+			i := atomic.AddInt32(&n, 1)
+			return host.Info{DiskBps: float64(i) * 1e6, HasDiskIO: i > 1}, nil // no rate on the first read
+		}
+	})
+	var snap Snapshot
+	for i := 0; i < 4; i++ {
+		snap = c.Poll(context.Background(), t0.Add(time.Duration(i)*time.Second))
+	}
+	if len(snap.DiskIOHist) != 3 || snap.DiskIOHist[0] != 2 || snap.DiskIOHist[2] != 4 {
+		t.Fatalf("DiskIOHist = %v", snap.DiskIOHist)
+	}
+	if len(snap.DiskIOHistStarts) != 3 || !snap.DiskIOHistFrom.Equal(snap.DiskIOHistStarts[0]) || snap.DiskIOHistFrom.IsZero() {
+		t.Fatalf("from %v starts %v", snap.DiskIOHistFrom, snap.DiskIOHistStarts)
+	}
 }
 
 func TestHostUnavailableLatchesOff(t *testing.T) {

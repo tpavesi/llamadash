@@ -1,4 +1,5 @@
-// Package host reads machine-wide CPU load, memory and disk figures from /proc.
+// Package host reads machine-wide CPU load, memory, disk space and disk
+// throughput figures from /proc.
 package host
 
 import (
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Info is one reading of the host.
@@ -22,6 +24,9 @@ type Info struct {
 
 	DiskTotal, DiskFree uint64 // bytes, the filesystem holding "/"
 	HasDisk             bool
+
+	DiskBps   float64 // bytes read and written per second, all physical disks together
+	HasDiskIO bool    // false on the first read and without /proc/diskstats
 }
 
 // ErrUnavailable means /proc/stat cannot be read (not Linux, or no procfs).
@@ -35,6 +40,11 @@ type Reader struct {
 	root                string
 	prevTotal, prevIdle uint64
 	havePrev            bool
+
+	now         func() time.Time // the disk rate needs the time between reads
+	prevSectors uint64
+	prevDiskAt  time.Time
+	haveDisk    bool
 }
 
 // NewReader returns a Reader over root; "" means /proc.
@@ -42,7 +52,7 @@ func NewReader(procRoot string) *Reader {
 	if procRoot == "" {
 		procRoot = defaultRoot
 	}
-	return &Reader{root: procRoot}
+	return &Reader{root: procRoot, now: time.Now}
 }
 
 // cpuTimes parses /proc/stat: the aggregate counters (idle includes iowait) and
@@ -147,5 +157,6 @@ func (r *Reader) Read() (Info, error) {
 		}
 	}
 	in.DiskTotal, in.DiskFree, in.HasDisk = diskUsage("/")
+	in.DiskBps, in.HasDiskIO = r.diskRate()
 	return in, nil
 }

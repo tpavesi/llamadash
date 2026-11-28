@@ -61,7 +61,7 @@ All code is under `internal/`, with one command in `cmd/llamadash`.
 | `internal/stats` | Turns successive `/slots` samples into per-slot state, token rates, finished requests; fixed-size ring buffer |
 | `internal/gpu` | Runs `nvidia-smi` and parses its CSV |
 | `internal/cpupower` | CPU package power from the kernel's RAPL energy counters |
-| `internal/host` | CPU load, memory, swap, disk from `/proc` |
+| `internal/host` | CPU load, memory, swap, disk space and disk throughput (`/proc/diskstats`, whole physical disks only) from `/proc` |
 | `internal/procstat` | CPU, memory and threads of the `llama-server` process from `/proc` |
 | `internal/hwmon` | Motherboard fan speeds and CPU temperature from `/sys/class/hwmon` |
 | `internal/container` | Docker containers via the `docker` command |
@@ -128,7 +128,8 @@ what keeps the build free of CGO.
   (`cmd/llamadash/db.go`).
 - **Schema versions.** `schema.go` migrates in place. Version 2 added
   `daily.priced_wh`, which records how much of a day's energy has been costed,
-  so energy recorded before a price was set is costed when one is.
+  so energy recorded before a price was set is costed when one is. Version 3
+  added `samples.disk_mbs`, the disk throughput.
 - **Retention.** Samples and requests are pruned by age; per-day totals are
   kept.
 - **One-shot runs never write.** `--once` and `--frame` read the database but

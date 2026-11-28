@@ -194,7 +194,7 @@ done
 # itself) are carried over, each only if the program accepts it.
 SCALES_NOTE="# Chart scales learned by llamadash (it raises these itself)."
 AXIS=
-for _k in LLAMADASH_AXIS_POWER_W LLAMADASH_AXIS_GEN_TPS LLAMADASH_AXIS_PROMPT_TPS; do
+for _k in LLAMADASH_AXIS_POWER_W LLAMADASH_AXIS_GEN_TPS LLAMADASH_AXIS_PROMPT_TPS LLAMADASH_AXIS_DISK_MBS; do
 	_v=$(conf_get "$_k")
 	[ -n "$_v" ] || continue
 	say "$_k=$_v" >"$TMP/axis.conf"

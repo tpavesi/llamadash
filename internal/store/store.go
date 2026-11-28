@@ -54,6 +54,7 @@ type Sample struct {
 	ProcCPUPct                   float64
 	ProcRSSKB                    uint64
 	HasProcRSS                   bool
+	DiskMBs                      float64 // MB/s read and written, all physical disks
 }
 
 // Usage holds deltas to add to a day.

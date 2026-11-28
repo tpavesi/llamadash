@@ -161,7 +161,8 @@ func (s *scaleSaver) vals(sc ui.Scales) []confVal {
 	for _, v := range []struct {
 		key string
 		v   float64
-	}{{"LLAMADASH_AXIS_POWER_W", sc.PowerW}, {"LLAMADASH_AXIS_GEN_TPS", sc.GenTPS}, {"LLAMADASH_AXIS_PROMPT_TPS", sc.PromptTPS}} {
+	}{{"LLAMADASH_AXIS_POWER_W", sc.PowerW}, {"LLAMADASH_AXIS_GEN_TPS", sc.GenTPS}, {"LLAMADASH_AXIS_PROMPT_TPS", sc.PromptTPS},
+		{"LLAMADASH_AXIS_DISK_MBS", sc.DiskMBs}} {
 		if validAxis(v.v) && (v.key != "LLAMADASH_AXIS_POWER_W" || v.v > s.psu) {
 			out = append(out, numVal(v.key, v.v))
 		}

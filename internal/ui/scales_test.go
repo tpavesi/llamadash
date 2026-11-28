@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"llamadash/internal/collect"
+	"llamadash/internal/host"
 )
 
 func TestRoundTop(t *testing.T) {
@@ -141,13 +142,13 @@ func TestModelRaisesScales(t *testing.T) {
 	s.GenHist, s.GenRate = []float64{10, 37}, 37
 	s.PromptHist, s.PromptRate = []float64{0, 0}, 0
 	m.Update(pollMsg{snap: s})
-	if m.scales != (Scales{PowerW: 1000, GenTPS: 37}) || len(got) != 1 || got[0] != m.scales {
+	if m.scales != (Scales{PowerW: 1000, GenTPS: 37, DiskMBs: 180}) || len(got) != 1 || got[0] != m.scales {
 		t.Fatalf("after the first poll: %+v, reported %v", m.scales, got)
 	}
 	m.Update(pollMsg{snap: s}) // nothing new: no report
 	s.GenHist, s.GenRate, s.PowerW = []float64{5}, 5, 1203
 	m.Update(pollMsg{snap: s}) // power above the PSU (to the next 10 W), gen lower: kept
-	if m.scales != (Scales{PowerW: 1210, GenTPS: 37}) || len(got) != 2 {
+	if m.scales != (Scales{PowerW: 1210, GenTPS: 37, DiskMBs: 180}) || len(got) != 2 {
 		t.Fatalf("raise: %+v, reported %v", m.scales, got)
 	}
 	if !strings.Contains(chartTop(t, stripANSI(m.View().Content), "generation tok/s"), "37 tok/s") {
@@ -209,13 +210,49 @@ func TestPSUShare(t *testing.T) {
 func TestAbsurdReadingsIgnored(t *testing.T) {
 	var sc Scales
 	s := collect.Snapshot{GenRate: math.Inf(1), GenHist: []float64{1e12, 40}, PromptRate: math.NaN(),
-		PowerW: 2e5, PowerHist: []float64{500}}
+		PowerW: 2e5, PowerHist: []float64{500},
+		Host: &host.Info{DiskBps: 5e15, HasDiskIO: true}, DiskIOHist: []float64{math.Inf(1), 2e6, 88.2}}
 	if !sc.raise(s, map[string][]float64{"prompt_rate": {math.Inf(1), 3e6, 700}}) ||
-		sc != (Scales{PowerW: 500, GenTPS: 40, PromptTPS: 700}) {
+		sc != (Scales{PowerW: 500, GenTPS: 40, PromptTPS: 700, DiskMBs: 89}) {
 		t.Fatalf("%+v", sc)
 	}
 	r := newRenderer(s, Options{})
 	if r.top("gen_rate") != 40 || r.top("power") != 500 {
 		t.Fatalf("drawn tops %v %v", r.top("gen_rate"), r.top("power"))
+	}
+}
+
+// The disk chart shares a row with host CPU, goes to its learned top, and is
+// simply absent on a machine without a disk rate.
+func TestDiskChart(t *testing.T) {
+	s := fullSnapshot(t)
+	o := opts(160, 120, s)
+	o.Scales = Scales{DiskMBs: 500}
+	out := stripANSI(Render(s, o))
+	if got := chartTop(t, out, "disk I/O MB/s"); got != "500 MB/s" {
+		t.Errorf("learned top: %q", got)
+	}
+	paired := false
+	for _, l := range lines(out) {
+		if i, j := strings.Index(l, "┌ disk I/O MB/s "), strings.Index(l, "┌ host CPU % "); i >= 0 && j > i {
+			paired = true
+		}
+	}
+	if !paired {
+		t.Errorf("disk I/O is not left of host CPU on one row:\n%s", out)
+	}
+	o.Scales = Scales{}
+	if got := chartTop(t, stripANSI(Render(s, o)), "disk I/O MB/s"); got != "180 MB/s" {
+		t.Errorf("no top set: %q, want the peak drawn", got)
+	}
+	h := *s.Host
+	h.HasDiskIO, h.DiskBps = false, 0
+	s.Host, s.DiskIOHist = &h, nil
+	out = stripANSI(Render(s, o))
+	if strings.Contains(out, "disk I/O") || !strings.Contains(out, "┌ host CPU % ") {
+		t.Errorf("no disk rate: the chart must go and nothing else:\n%s", out)
+	}
+	if strings.Contains(RenderPlain(s), "disk io") {
+		t.Error("plain output names a disk rate that was not read")
 	}
 }

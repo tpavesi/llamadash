@@ -52,6 +52,12 @@ Small `/sys/class/hwmon` trees for `internal/hwmon`; values are invented but rea
 - `garbage/` - empty, text, fractional, negative and huge fan values, a value without its
   newline, a label with control characters, and a `Tctl` of 200 C.
 
+## proc/diskstats_a.txt, diskstats_b.txt (HAND-WRITTEN)
+
+`/proc/diskstats` two seconds apart: an NVMe disk and a SATA disk with their partitions, and
+the devices that must not be counted (loop, dm, md, zram, sr). The device names are the
+kernel's generic ones; the counters are invented.
+
 ## openrgb/ (`openrgb --list-detailed` output)
 
 - `list_detailed.txt` - one motherboard, as OpenRGB 1.0 printed it for a real board (the board's

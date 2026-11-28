@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"fmt"
 	"math"
 	"path/filepath"
 	"strings"
@@ -115,5 +116,39 @@ func TestMigrateV1PricedEnergy(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Errorf("missing days: %v", want)
+	}
+}
+
+// A version-2 file gains samples.disk_mbs; its rows keep their values and have no
+// disk reading.
+func TestMigrateV2DiskColumn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v2.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stmts := append([]string{}, schemaV1...)
+	stmts = append(stmts, schemaV2...)
+	stmts = append(stmts,
+		fmt.Sprintf(`INSERT INTO samples(at, gen_rate, host_cpu) VALUES(%d, 5, 3)`, base.UnixMilli()),
+		`PRAGMA user_version = 2`)
+	if _, err := db.Exec(strings.Join(stmts, ";")); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s := reopen(t, path)
+	defer s.Close()
+	var v int
+	if err := s.rdb.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 3 {
+		t.Fatalf("user_version = %d, %v; want 3", v, err)
+	}
+	s.AddSample(Sample{At: base.Add(time.Minute), GenRate: 6, HostCPUPct: math.NaN(), DiskMBs: 40})
+	mustFlush(t, s)
+	from, to := base.Add(-time.Second), base.Add(2*time.Minute)
+	if pts, err := s.Series("disk_mbs", from, to, 2); err != nil || len(pts) != 1 || pts[0].V != 40 {
+		t.Errorf("disk_mbs = %v, %v; want the one new reading", pts, err)
+	}
+	if pts, err := s.Series("host_cpu", from, to, 2); err != nil || len(pts) != 1 || pts[0].V != 3 {
+		t.Errorf("host_cpu = %v, %v; want the old row kept", pts, err)
 	}
 }

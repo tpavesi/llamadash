@@ -173,7 +173,7 @@ func TestRenderPlainFans(t *testing.T) {
 	s := fullSnapshot(t)
 	out := RenderPlain(s)
 	for _, want := range []string{
-		"disk / 1.5T free of 1.8T  temp 60 C\n",
+		"disk / 1.5T free of 1.8T  disk io 42.5 MB/s  temp 60 C\n",
 		"\nfans  fan 1 1250  fan 2 890  fan 5 1020  fan 7 1460 rpm\n",
 	} {
 		if !strings.Contains(out, want) {

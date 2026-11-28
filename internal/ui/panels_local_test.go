@@ -29,7 +29,8 @@ var (
 func hostFixture() *host.Info {
 	return &host.Info{CPUPct: 3.2, HasCPU: true, Cores: 64, Load1: 1.14, Load5: 1.15, Load15: 1.10,
 		MemTotalKB: 263764736, MemAvailKB: 244305928, SwapTotalKB: 1000444, SwapFreeKB: 1000444,
-		DiskTotal: 1843 << 30, DiskFree: 1536 << 30, HasDisk: true}
+		DiskTotal: 1843 << 30, DiskFree: 1536 << 30, HasDisk: true,
+		DiskBps: 42.5e6, HasDiskIO: true}
 }
 
 // fansFixture is the AMD board of testdata/hwmon/amd as the collector shows it:
@@ -90,6 +91,7 @@ func fullSnapshot(t *testing.T) collect.Snapshot {
 	s.Host, s.HostAt = hostFixture(), fullAt
 	s.Fans, s.CPUTempC, s.HasCPUTemp, s.HwmonAt = fansFixture(), 60.125, true, fullAt
 	s.HostCPUHist = hist(120)
+	s.DiskIOHist, s.DiskIOHistFrom = diskHist(120), fullAt.Add(-2*time.Minute)
 	s.GPUUtilHist, s.GPUMemHist, s.GPUTempHist = gpuHists()
 	// 120 polls 1 s apart, 60 GPU results 2 s apart: two minutes each
 	s.GenHistFrom, s.PowerHistFrom = fullAt.Add(-2*time.Minute), fullAt.Add(-2*time.Minute)
@@ -347,6 +349,19 @@ func TestRenderGPUWarnings(t *testing.T) {
 
 // gpuHists returns 60 GPU samples (one per 2s GPU query over the realistic
 // snapshot's two minutes): utilisation, VRAM % and temperature following the load.
+// diskHist is n samples of disk throughput in MB/s: mostly idle, a burst now
+// and then, never above 180.
+func diskHist(n int) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = 1.5 + float64(i%4)
+		if i%29 < 5 {
+			out[i] = 120 + float64(i%7)*10
+		}
+	}
+	return out
+}
+
 func gpuHists() (util, mem, temp []float64) {
 	gen, prompt, _ := realistic()
 	for i := 0; i < 120; i += 2 {
@@ -787,12 +802,13 @@ func syntheticDay(end time.Time) []store.Sample {
 			left = 6 + int(rnd()*60) // one to eleven minutes
 		}
 		x := store.Sample{At: at, GPUPowerW: 62, CPUPowerW: 34, GPUUtil: 1, GPUMemPct: 91.9, GPUTempC: 41,
-			HostCPUPct: 2.5 + rnd()}
+			HostCPUPct: 2.5 + rnd(), DiskMBs: 2 + rnd()*3}
 		if busy {
 			x.GenRate = 70 + rnd()*16
 			x.PromptRate = 300 * rnd()
 			x.GPUPowerW, x.CPUPowerW = 420+rnd()*40, 110+rnd()*15
 			x.GPUUtil, x.GPUTempC, x.HostCPUPct = 88+rnd()*8, 60+rnd()*6, 4+rnd()*2
+			x.DiskMBs = 20 + rnd()*120
 		}
 		out = append(out, x)
 	}

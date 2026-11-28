@@ -108,6 +108,9 @@ func plainLocal(line func(string, ...any), s collect.Snapshot) {
 		if h.HasDisk {
 			l += fmt.Sprintf("  disk / %s free of %s", fmtSize(h.DiskFree), fmtSize(h.DiskTotal))
 		}
+		if h.HasDiskIO {
+			l += fmt.Sprintf("  disk io %.1f MB/s", h.DiskBps/bytesPerMB)
+		}
 		if s.HasCPUTemp {
 			l += fmt.Sprintf("  temp %.0f C", s.CPUTempC)
 		}
