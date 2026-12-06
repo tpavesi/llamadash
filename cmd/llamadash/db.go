@@ -60,7 +60,7 @@ var lockDB = store.Lock
 func startSession(o options, env func(string) string, oneShot bool) (c *collect.Collector, src ui.SeriesSource, finish func()) {
 	cfg := collect.Config{URL: o.url, APIKey: o.apiKey, Interval: o.interval, GPU: o.gpu,
 		KWhPrice: o.kwhPrice, Currency: o.currency, OneShot: oneShot, PSUWatts: o.psuWatts,
-		KnownFans: o.knownFans, OnNewFans: o.onNewFans}
+		KnownFans: o.knownFans, OnNewFans: o.onNewFans, ContainerName: o.container}
 	st, lock := openDB(o, env, oneShot, &cfg)
 	c = collect.New(cfg)
 	recording := st != nil && !oneShot && !cfg.DBReadOnly

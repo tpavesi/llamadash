@@ -17,7 +17,7 @@ const (
 	ctNameMax = 36 // cells of a container name
 )
 
-// levelOf is the light of e. The container publishing the dashboard's port is,
+// levelOf is the light of e. The llama-server container is,
 // while it runs, judged by what the server answers rather than by its Docker
 // healthcheck: ok when it answers ok, else still booting.
 func levelOf(e container.Entry, s collect.Snapshot) container.Level {

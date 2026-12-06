@@ -59,6 +59,7 @@ type options struct {
 	ledCmd      string         // the openrgb program
 	ledDevice   string         // "" = every motherboard openrgb finds
 	ledBright   int            // percent of full colour on the lights, 1..100
+	container   string         // the llama-server container; "" = the one publishing the port
 }
 
 // scales are the chart tops to start from: the power chart goes to the larger of
@@ -103,6 +104,7 @@ func parseArgs(args []string, env func(string) string, stderr io.Writer) (option
 	fs.BoolVar(&o.noDB, "no-db", false, "keep no history database")
 	fs.IntVar(&o.retainDays, "retain-days", 30, "days of samples to keep in the database, 1 to 3650 (finished requests are kept 90 days)")
 	rng := fs.String("range", "5m", "starting chart range: 5m (live), 1h, 24h or 7d from the database; the h key cycles it")
+	fs.StringVar(&o.container, "container", env("LLAMADASH_CONTAINER"), "name of the llama-server Docker container, instead of the one publishing the server's port (env LLAMADASH_CONTAINER)")
 	psu := fs.String("psu-watts", env("LLAMADASH_PSU_WATTS"), "maximum wattage of the power supply, e.g. 1000: the top of the power chart (env LLAMADASH_PSU_WATTS)")
 	ledOn, _ := ledDefault(env) // a bad value is reported by ledArgs
 	ledCmd := "openrgb"
@@ -123,6 +125,9 @@ func parseArgs(args []string, env func(string) string, stderr io.Writer) (option
 		return o, err, code
 	}
 	if code, err := scaleArgs(&o, *psu, env, stderr); code >= 0 {
+		return o, err, code
+	}
+	if code, err := containerArgs(&o, stderr); code >= 0 {
 		return o, err, code
 	}
 	if code, err := ledArgs(&o, *bright, env, stderr); code >= 0 {

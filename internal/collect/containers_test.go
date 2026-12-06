@@ -14,8 +14,8 @@ func someList() []container.Entry {
 	return []container.Entry{{Name: "web-1", State: "running"}, {Name: "llama", State: "exited", ExitCode: 128, HasExit: true}}
 }
 
-func dockerStub(calls *int32, ov container.Overview, err error) func(context.Context, int) (container.Overview, error) {
-	return func(context.Context, int) (container.Overview, error) {
+func dockerStub(calls *int32, ov container.Overview, err error) func(context.Context, container.Target) (container.Overview, error) {
+	return func(context.Context, container.Target) (container.Overview, error) {
 		atomic.AddInt32(calls, 1)
 		return ov, err
 	}
@@ -50,6 +50,37 @@ func TestContainersListed(t *testing.T) {
 	}
 }
 
+// The configured name reaches the reader with the port, and a name alone is
+// enough to look the container up.
+func TestContainerTarget(t *testing.T) {
+	for url, want := range map[string]container.Target{
+		"http://127.0.0.1:8011": {Port: 8011, Name: "llama-main"},
+		"http://127.0.0.1:0":    {Name: "llama-main"},
+	} {
+		got := make(chan container.Target, 1)
+		c := newC(url, func(c *Config) {
+			c.GPU, c.ContainerName = GPUOn, "llama-main"
+			c.Docker = func(_ context.Context, t container.Target) (container.Overview, error) {
+				select {
+				case got <- t:
+				default:
+				}
+				return container.Overview{}, nil
+			}
+		})
+		c.Poll(context.Background(), t0)
+		waitContainerIdle(t, c)
+		select {
+		case g := <-got:
+			if g != want {
+				t.Errorf("%s: target %+v, want %+v", url, g, want)
+			}
+		default:
+			t.Errorf("%s: no lookup", url)
+		}
+	}
+}
+
 func TestContainersOnlyWithLocalSources(t *testing.T) {
 	var calls int32
 	ov := container.Overview{List: someList()}
@@ -69,7 +100,7 @@ func TestContainersErrors(t *testing.T) {
 	var calls int32
 	c := newC("http://127.0.0.1:8011", func(c *Config) {
 		c.GPU = GPUAuto
-		c.Docker = func(context.Context, int) (container.Overview, error) {
+		c.Docker = func(context.Context, container.Target) (container.Overview, error) {
 			atomic.AddInt32(&calls, 1)
 			switch mode.Load() {
 			case 1:
@@ -124,7 +155,7 @@ func TestContainersHangExpires(t *testing.T) {
 	var calls int32
 	c := newC("http://127.0.0.1:8011", func(c *Config) {
 		c.GPU = GPUAuto
-		c.Docker = func(context.Context, int) (container.Overview, error) {
+		c.Docker = func(context.Context, container.Target) (container.Overview, error) {
 			if atomic.AddInt32(&calls, 1) > 1 {
 				<-release
 			}

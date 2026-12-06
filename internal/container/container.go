@@ -1,5 +1,6 @@
-// Package container reads the host's Docker containers, and the status of the one
-// that publishes the dashboard's port, by running the docker CLI.
+// Package container reads the host's Docker containers, and the status of the
+// llama-server one (named in the settings, else the one publishing the
+// dashboard's port), by running the docker CLI.
 package container
 
 import (
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,8 +32,8 @@ var (
 	// ErrDaemonDown means docker is installed but the daemon does not answer; it may
 	// come back, so callers keep retrying.
 	ErrDaemonDown = errors.New("container: docker daemon not reachable")
-	// ErrNotFound means no container publishes the port.
-	ErrNotFound = errors.New("container: no container publishes the port")
+	// ErrNotFound means no container has the name, or none publishes the port.
+	ErrNotFound = errors.New("container: llama-server container not found")
 )
 
 const (
@@ -40,11 +42,18 @@ const (
 	waitDelay = 500 * time.Millisecond
 )
 
+// Target says which container is llama-server's: the one named Name, or with
+// Name empty the first that publishes Port on the host.
+type Target struct {
+	Port int
+	Name string
+}
+
 // Overview is one read of the host's containers: every container, and the status
-// of the one publishing the dashboard's port.
+// of the llama-server one.
 type Overview struct {
 	List     []Entry // every container, running or not, in docker's order; at most maxList
-	Llama    Info    // the container publishing the port, when LlamaErr is nil
+	Llama    Info    // the llama-server container, when LlamaErr is nil
 	LlamaErr error   // nil, ErrNotFound, or the error of its inspect call
 }
 
@@ -54,17 +63,16 @@ const psFormat = "{{.ID}}\t{{.Names}}\t{{.State}}\t{{.Status}}\t{{.Ports}}"
 // runner runs the docker CLI with args and returns its stdout.
 type runner func(ctx context.Context, args ...string) ([]byte, error)
 
-// Read lists every container with one `docker ps -a` and inspects the one
-// publishing hostPort. The error is that of docker ps; the lookup's own outcome is
-// in LlamaErr.
-func Read(ctx context.Context, hostPort int) (Overview, error) { return read(ctx, run, hostPort) }
+// Read lists every container with one `docker ps -a` and inspects the one t
+// picks. The error is that of docker ps; the lookup's own outcome is in LlamaErr.
+func Read(ctx context.Context, t Target) (Overview, error) { return read(ctx, run, t) }
 
-func read(ctx context.Context, run runner, hostPort int) (Overview, error) {
+func read(ctx context.Context, run runner, t Target) (Overview, error) {
 	out, err := run(ctx, "ps", "-a", "--no-trunc", "--format", psFormat)
 	if err != nil {
 		return Overview{}, err
 	}
-	list, id, ok := parsePSAll(out, hostPort)
+	list, id, ok := parseList(out, t)
 	ov := Overview{List: list}
 	if !ok {
 		ov.LlamaErr = ErrNotFound
@@ -79,7 +87,7 @@ func read(ctx context.Context, run runner, hostPort int) (Overview, error) {
 
 // Lookup finds the container publishing hostPort and reads its status.
 func Lookup(ctx context.Context, hostPort int) (Info, error) {
-	ov, err := Read(ctx, hostPort)
+	ov, err := Read(ctx, Target{Port: hostPort})
 	if err != nil {
 		return Info{}, err
 	}
@@ -136,18 +144,32 @@ func parsePS(out []byte, hostPort int) (id string, ok bool) {
 	return id, ok
 }
 
-// parsePSAll reads psFormat lines: the containers (lines with at least ID, name,
-// state and status; the Ports column may be missing when empty), and the id of
-// the first whose Ports column, always the last, publishes hostPort. Lines of the
-// older ID/name/ports form still match the port. Malformed lines are skipped.
+// parsePSAll is parseList for the container publishing hostPort.
 func parsePSAll(out []byte, hostPort int) (list []Entry, id string, ok bool) {
-	want := ":" + strconv.Itoa(hostPort) + "->"
+	return parseList(out, Target{Port: hostPort})
+}
+
+// parseList reads psFormat lines: the containers (lines with at least ID, name,
+// state and status; the Ports column may be missing when empty), and the id of
+// the one t picks. By name, one of the comma-separated names must equal t.Name
+// exactly and the port is not consulted. By port, the first whose Ports column,
+// always the last, publishes it; lines of the older ID/name/ports form still
+// match. Malformed lines are skipped.
+func parseList(out []byte, t Target) (list []Entry, id string, ok bool) {
+	want := ":" + strconv.Itoa(t.Port) + "->"
 	for line := range strings.SplitSeq(string(out), "\n") {
 		f := strings.Split(strings.TrimRight(line, "\r"), "\t")
 		if len(f) < 3 || !isHex(f[0]) {
 			continue
 		}
-		match := !ok && strings.Contains(f[len(f)-1], want)
+		var match bool
+		switch {
+		case ok:
+		case t.Name != "":
+			match = slices.Contains(strings.Split(f[1], ","), t.Name)
+		default:
+			match = strings.Contains(f[len(f)-1], want)
+		}
 		if match {
 			id, ok = f[0], true
 		}

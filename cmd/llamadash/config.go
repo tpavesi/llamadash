@@ -23,6 +23,7 @@ var configKeys = map[string]bool{
 	"LLAMADASH_DB":        true,
 	"LLAMA_API_KEY":       true,
 	"LLAMADASH_PSU_WATTS": true,
+	"LLAMADASH_CONTAINER": true,
 	// the status lighting (see led.go)
 	"LLAMADASH_LED":            true,
 	"LLAMADASH_LED_CMD":        true,

@@ -116,9 +116,10 @@ A plain 80x24 terminal keeps the essentials:
   altogether (driver not loaded, header disconnected) shows as `fan 3 n/a` in
   amber, after the stopped fans and before the running ones.
 - **llama-server**: the server process (pid, CPU as a share of one core,
-  memory, threads), found by its command name `llama-server`, and the Docker
-  container that publishes the server's port (name, state, health, uptime,
-  restarts). The health is green when `healthy`, amber when `starting` and red
+  memory, threads), found by its command name `llama-server`, and its Docker
+  container (name, state, health, uptime, restarts): the one named by
+  `LLAMADASH_CONTAINER`, or without it the one that publishes the server's
+  port. The health is green when `healthy`, amber when `starting` and red
   when `unhealthy` (without colour: `starting!`, `unhealthy!!`).
 - **Containers**: every Docker container on the machine as a status light and
   its name: green running, amber starting (health check starting, restarting,
@@ -221,7 +222,9 @@ boards ignore in `Static` mode. How dim a low value looks, and whether amber
 still reads as amber, depends on the board's LEDs.
 
 OpenRGB needs access to the board's controller: run the dashboard as root (the
-boot service does), or install OpenRGB's udev rules for another user. If
+boot service does), or install OpenRGB's udev rules for another user. Without
+an OpenRGB package for the system, the end of
+[step 3](#3-install-the-binary) sets it up in a container. If
 `openrgb` is not on the `PATH` of the user running the dashboard, give its full
 path in `LLAMADASH_LED_CMD`. llamadash gives OpenRGB a settings directory of
 its own, `openrgb` next to the default history database
@@ -280,7 +283,8 @@ way to change one later; the chart scales the dashboard has learned
 (`LLAMADASH_AXIS_*`, see Charts) are carried over. The power supply question
 takes the wattage on the supply's label, for example `1000`; it fixes the top
 of the power chart and adds the share of it to the Energy panel's draw. Type
-`-` to skip it. The steps below do the same by hand.
+`-` to skip it. The steps below do the same by hand. The installer does not set
+up the status lighting: for that, see the end of step 3.
 
 Throughout, `server` is the machine running llama-server, `user` is your
 account on it, and the llama-server listens on `http://localhost:8080` there.
@@ -299,7 +303,9 @@ python build.py
 This runs the tests, then builds static binaries (`CGO_ENABLED=0`)
 `dist/llamadash-linux-amd64` and `dist/llamadash-linux-arm64`, checks that
 each is an ELF for the right architecture, and copies `contrib/` (the service
-unit and the example settings file) and `install.sh` into `dist/`.
+unit, the example settings file and the OpenRGB container, see step 3) and
+`install.sh` into `dist/`. The release archives on GitHub hold the same files
+next to the binary.
 
 Without Python, build one binary directly:
 
@@ -336,6 +342,13 @@ If the server runs in a container, publish its port on the host
 container: inside a container the CPU power counters and the host's
 `nvidia-smi` are normally out of reach.
 
+llamadash finds the server's container by the port it publishes. When that
+does not work (host networking, a proxy in front of the server, or several
+containers publishing the port), name it with `LLAMADASH_CONTAINER=NAME`, the
+name `docker ps` shows. The name must match exactly; a container that is
+stopped is still found and shows red, and one that no longer exists leaves the
+container line out.
+
 ### 3. Install the binary
 
 Copy the build output to the server and install the binary (use
@@ -348,6 +361,57 @@ cd dist
 sudo install -m 755 llamadash-linux-amd64 /usr/local/bin/llamadash
 llamadash --version
 ```
+
+#### OpenRGB in a container, for the status lighting
+
+Only needed for [status lighting](#status-lighting), and only when the server
+has no OpenRGB 1.0 or newer of its own. If the distribution packages it,
+install that package instead and skip this part. Debian 12 does not, and the
+builds on openrgb.org need newer system libraries than it has.
+
+`dist/contrib/openrgb-docker` holds two files that ship with the binary:
+
+- `Dockerfile`: a small image, `llamadash-openrgb`, with the OpenRGB command
+  line from Debian's development release (`debian:sid-slim`);
+- `openrgb`: a stand-in for the `openrgb` command that runs that image.
+  llamadash calls it exactly as it would call a real OpenRGB.
+
+It needs Docker on the server. As root, from the copied `dist` directory:
+
+```
+docker build -t llamadash-openrgb contrib/openrgb-docker
+install -m 755 contrib/openrgb-docker/openrgb /usr/local/bin/openrgb
+openrgb --noautoconnect --list-detailed
+```
+
+The last command should list the board's lighting controller with
+`Type: Motherboard`. If it lists nothing, see `led: unavailable` under
+[Troubleshooting](#11-troubleshooting). Then switch the lighting on in
+`/etc/llamadash.conf` (step 5) and restart the dashboard:
+
+```
+LLAMADASH_LED=on
+# optional: 1 to 100, how bright the colours are
+LLAMADASH_LED_BRIGHTNESS=100
+```
+
+`/usr/local/bin` is on root's `PATH` and on the boot service's, so
+`LLAMADASH_LED_CMD` is not needed. If you install the stand-in somewhere else,
+give its full path there.
+
+What each run of the container gets, and nothing more:
+
+- the USB lighting controllers (`/dev/hidraw*`). A board whose lighting is
+  driven over SMBus/I²C instead of USB cannot be reached from the container;
+  it needs a native OpenRGB;
+- the directory llamadash keeps OpenRGB's files in
+  (`/var/lib/llamadash/openrgb` as root);
+- no network. The container is removed after every run, and a run is stopped
+  after 15 seconds.
+
+llamadash starts the container once for each change of colour, which takes
+about a second. If Docker is not running yet, the footer shows
+`led: unavailable` and llamadash tries again every minute.
 
 ### 4. First run
 
@@ -399,10 +463,10 @@ service.
 - Lines are `NAME=value`; a line starting with `#` is a comment. The names are
   the environment variables': `LLAMADASH_URL`, `LLAMADASH_KWH_PRICE`,
   `LLAMADASH_CURRENCY`, `LLAMADASH_DB`, `LLAMA_API_KEY`,
-  `LLAMADASH_PSU_WATTS`, `LLAMADASH_LED`, `LLAMADASH_LED_CMD`,
-  `LLAMADASH_LED_DEVICE` and `LLAMADASH_LED_BRIGHTNESS`, plus the `LLAMADASH_AXIS_*` and
-  `LLAMADASH_KNOWN_FANS` lines llamadash writes itself (see Charts and the
-  flags reference).
+  `LLAMADASH_PSU_WATTS`, `LLAMADASH_CONTAINER`, `LLAMADASH_LED`,
+  `LLAMADASH_LED_CMD`, `LLAMADASH_LED_DEVICE` and `LLAMADASH_LED_BRIGHTNESS`,
+  plus the `LLAMADASH_AXIS_*` and `LLAMADASH_KNOWN_FANS` lines llamadash writes
+  itself (see Charts and the flags reference).
 - A flag on the command line wins over the environment, which wins over the
   file.
 - A misspelt name, or a file named with `--config` that does not exist, stops
@@ -512,6 +576,14 @@ The database is upgraded in place when a newer version first opens it; the
 history is kept. An older binary pointed at a database written by a newer one
 runs without history and says `db: off (newer schema)` in the header.
 
+With the OpenRGB container (step 3), rebuilding the image picks up a newer
+OpenRGB, and reinstalling the stand-in picks up any change to it:
+
+```
+sudo docker build --pull -t llamadash-openrgb contrib/openrgb-docker
+sudo install -m 755 contrib/openrgb-docker/openrgb /usr/local/bin/openrgb
+```
+
 ### 10. Uninstall
 
 ```
@@ -523,6 +595,13 @@ systemctl start getty@tty1
 
 The database in `/var/lib/llamadash/` is not deleted by this. Delete it with
 `rm -r /var/lib/llamadash` if you want the history gone.
+
+With the OpenRGB container (step 3), also remove the stand-in and the image:
+
+```
+rm /usr/local/bin/openrgb
+docker image rm llamadash-openrgb
+```
 
 ### 11. Troubleshooting
 
@@ -536,7 +615,7 @@ The database in `/var/lib/llamadash/` is not deleted by this. Delete it with
 | No cost figures | No price is set; there is no built-in default. Set `--kwh-price` and `--currency`, or the settings file (step 5). |
 | No GPU panel | `nvidia-smi` is not on the `PATH` of the user running the dashboard, the GPU is not NVIDIA, or `--url` is not a loopback address (add `--gpu`). |
 | Power shows GPU only, cost line says `(gpu, ...)` | CPU package power needs root, and a CPU with RAPL counters. |
-| No container line | `docker` is missing or the user may not use it; run as root or add the user to the `docker` group. Only the container publishing the server's port is shown. |
+| No container line | `docker` is missing or the user may not use it; run as root or add the user to the `docker` group. Only the container publishing the server's port is shown, unless `LLAMADASH_CONTAINER` names it: check the name against `docker ps -a`. |
 | A red container that exited with `(128)` at boot, Docker saying "cannot assign requested address" | It was started before the network address it binds its port to existed. `docker start NAME` brings it up; publishing the port on `0.0.0.0` or `127.0.0.1` instead of a LAN address avoids it. |
 | No fans row | The kernel driver for the board's sensor chip is not loaded. The installer finds and loads it (step 7 of its questions). By hand: `sensors-detect` (package `lm-sensors`) names it, commonly `nct6775` or `it87`; `sudo modprobe nct6775` loads it and adding the name to `/etc/modules` makes it permanent. Several ASRock boards need `nct6683`, and on older kernels `modprobe nct6683 force=1` (unload it first with `rmmod nct6683`). The dashboard looks again every minute. GPU fans are in the GPU panel. |
 | No llama-server process line | No process with the command name `llama-server` is visible on this machine. |
@@ -544,7 +623,7 @@ The database in `/var/lib/llamadash/` is not deleted by this. Delete it with
 | `db: read-only` in the header | Another llamadash is recording to the same database. This copy takes over within 30 seconds of the other one quitting. |
 | `h` does nothing | There is no history database (`--no-db`, or it failed to open), or the display is paused. |
 | A panel is dim with "stale, 12s ago" | Its source stopped answering; it recovers on its own when the source does. |
-| Footer says `led: unavailable` | The lighting is switched on but could not be set. Run the same command as the same user: `openrgb --noautoconnect --list-detailed`. If the command is not found, install OpenRGB 1.0 or newer (Debian 12 does not package it and openrgb.org's builds need newer libraries than it has; `contrib/openrgb-docker` holds a small image and an `openrgb` command that runs it, with the steps at the top of that file) and, if it is not on that user's `PATH` (root's, for the boot service), give the full path in `LLAMADASH_LED_CMD`. If it lists no device of type `Motherboard`, OpenRGB does not support the board's controller, or the lighting is on another device: name it with `LLAMADASH_LED_DEVICE`. llamadash tries again every minute; no restart is needed. |
+| Footer says `led: unavailable` | The lighting is switched on but could not be set. Run the same command as the same user: `openrgb --noautoconnect --list-detailed`. If the command is not found, install OpenRGB 1.0 or newer (Debian 12 does not package it and openrgb.org's builds need newer libraries than it has; the OpenRGB container at the end of step 3 stands in for it) and, if it is not on that user's `PATH` (root's, for the boot service), give the full path in `LLAMADASH_LED_CMD`. If it lists no device of type `Motherboard`, OpenRGB does not support the board's controller, or the lighting is on another device: name it with `LLAMADASH_LED_DEVICE`. llamadash tries again every minute; no restart is needed. |
 | `led: unavailable` only when not running as root | OpenRGB may not open the controller. Install OpenRGB's udev rules (its packages do; otherwise copy its `60-openrgb.rules` to `/etc/udev/rules.d/` and run `udevadm control --reload-rules && udevadm trigger`), or run the dashboard as root. |
 | Lighting is switched on, no note in the footer, nothing lights up | Another llamadash on the machine owns the lighting, or the board's only lighting zones are headers with no strip or fan plugged into them: the colour is set, but there is nothing to show it. |
 | The lighting stays on after the dashboard has gone | It was killed without a chance to switch it off (`kill -9`, a crash). Start it again, or run `openrgb -m Off`. |
@@ -575,6 +654,7 @@ frame and exits.
 | `--range` | `5m` | starting chart range: `5m` (live), `1h`, `24h`, `7d` |
 | `--gpu` | off | read the local GPU, CPU power, Host, llama-server process and container readings even for a non-loopback URL |
 | `--no-gpu` | off | never read the local GPU, CPU power, Host, llama-server process or container readings |
+| `--container` | none | name of the llama-server Docker container, instead of the one publishing the server's port; Docker's name rules, at most 128 bytes (env `LLAMADASH_CONTAINER`) |
 | `--led` | off | show the dashboard's worst colour on the motherboard lighting (env `LLAMADASH_LED`, `on` or `off`; `--led=false` overrides `on`); see [Status lighting](#status-lighting) |
 | `--led-cmd` | `openrgb` | the OpenRGB program: a name on `PATH` or a full path, at most 4096 bytes (env `LLAMADASH_LED_CMD`) |
 | `--led-device` | none | set the OpenRGB devices whose name contains this text instead of every motherboard, at most 64 bytes (env `LLAMADASH_LED_DEVICE`) |

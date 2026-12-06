@@ -198,7 +198,7 @@ func TestReadOneps(t *testing.T) {
 		}
 		return nil, errors.New("unexpected")
 	}
-	ov, err := read(context.Background(), runner, 8011)
+	ov, err := read(context.Background(), runner, Target{Port: 8011})
 	if err != nil || len(ov.List) != 15 || ov.LlamaErr != nil || ov.Llama.Name != "llama-server-main" {
 		t.Fatalf("%+v %v", ov, err)
 	}
@@ -213,7 +213,7 @@ func TestReadOneps(t *testing.T) {
 
 	// no container publishes the port: the list is still there
 	calls = nil
-	ov, err = read(context.Background(), runner, 9999)
+	ov, err = read(context.Background(), runner, Target{Port: 9999})
 	if err != nil || len(ov.List) != 15 || !errors.Is(ov.LlamaErr, ErrNotFound) || len(calls) != 1 {
 		t.Fatalf("not found: %+v %v %v", ov, err, calls)
 	}
@@ -224,22 +224,67 @@ func TestReadOneps(t *testing.T) {
 		}
 		return nil, ErrDaemonDown
 	}
-	ov, err = read(context.Background(), runner2, 8011)
+	ov, err = read(context.Background(), runner2, Target{Port: 8011})
 	if err != nil || len(ov.List) != 15 || !errors.Is(ov.LlamaErr, ErrDaemonDown) {
 		t.Fatalf("inspect down: %+v %v", ov, err)
 	}
 	// ps fails: everything fails, with docker's error class
 	for _, e := range []error{ErrUnavailable, ErrDaemonDown} {
-		ov, err = read(context.Background(), func(context.Context, ...string) ([]byte, error) { return nil, e }, 8011)
+		ov, err = read(context.Background(), func(context.Context, ...string) ([]byte, error) { return nil, e }, Target{Port: 8011})
 		if !errors.Is(err, e) || ov.List != nil {
 			t.Fatalf("ps %v: %+v %v", e, ov, err)
 		}
 	}
 }
 
+// A name picks the llama container instead of the port: exact, stopped ones
+// included, and no fallback to the port when the name is missing.
+func TestParseListByName(t *testing.T) {
+	ps := fixture(t, "ps-a.txt")
+	for name, wantOK := range map[string]bool{"web-1": true, "batch-1": true, "web": false, "WEB-1": false, "nope": false} {
+		list, id, ok := parseList(ps, Target{Port: 8011, Name: name})
+		if ok != wantOK {
+			t.Errorf("%q: ok %v", name, ok)
+			continue
+		}
+		for _, e := range list {
+			if e.Llama != (ok && e.Name == name) {
+				t.Errorf("%q: %s marked %v", name, e.Name, e.Llama)
+			}
+		}
+		if ok && (id == llamaID || id == "") {
+			t.Errorf("%q: id %q", name, id)
+		}
+	}
+	// docker lists a container with legacy links under several names
+	if _, id, ok := parseList([]byte("abc1	other/alias,llama	running	Up 1 hour"), Target{Name: "llama"}); !ok || id != "abc1" {
+		t.Errorf("comma-separated names: %q %v", id, ok)
+	}
+}
+
+func TestReadByName(t *testing.T) {
+	var calls [][]string
+	runner := func(_ context.Context, args ...string) ([]byte, error) {
+		calls = append(calls, args)
+		if args[0] == "ps" {
+			return fixture(t, "ps-a.txt"), nil
+		}
+		return fixture(t, "inspect.json"), nil
+	}
+	ov, err := read(context.Background(), runner, Target{Port: 8011, Name: "web-1"})
+	if err != nil || ov.LlamaErr != nil || len(calls) != 2 || calls[1][1] != strings.Repeat("a1", 32) {
+		t.Fatalf("%+v %v %v", ov, err, calls)
+	}
+	calls = nil
+	ov, err = read(context.Background(), runner, Target{Port: 8011, Name: "gone"})
+	if err != nil || !errors.Is(ov.LlamaErr, ErrNotFound) || len(ov.List) != 15 || len(calls) != 1 {
+		t.Fatalf("missing name: %+v %v %v", ov, err, calls)
+	}
+}
+
 func TestReadNoDocker(t *testing.T) {
 	t.Setenv("PATH", "")
-	if _, err := Read(context.Background(), 8011); !errors.Is(err, ErrUnavailable) {
+	if _, err := Read(context.Background(), Target{Port: 8011}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
 }

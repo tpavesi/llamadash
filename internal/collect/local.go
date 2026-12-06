@@ -100,7 +100,7 @@ func (c *Collector) initLocal() {
 	if l.hw.read == nil {
 		l.hw.read = hwmon.NewReader("").Read
 	}
-	l.ct.read, l.ct.port = c.cfg.Docker, hostPort(c.cfg.URL)
+	l.ct.read, l.ct.target = c.cfg.Docker, container.Target{Port: hostPort(c.cfg.URL), Name: c.cfg.ContainerName}
 	if l.ct.read == nil {
 		l.ct.read = container.Read
 		if lookup := c.cfg.Container; lookup != nil {
@@ -323,8 +323,8 @@ func (c *Collector) fillLocal(snap *Snapshot) {
 // containerState is the container source. Lookups run on their own goroutine; the
 // fields below mu are used by Poll only.
 type containerState struct {
-	read func(context.Context, int) (container.Overview, error)
-	port int // host port published by the container; 0 -> source off
+	read   func(context.Context, container.Target) (container.Overview, error)
+	target container.Target // no port and no name -> source off
 
 	mu     sync.Mutex // guards busy and latest, written by the lookup goroutine
 	busy   bool       // a lookup is running (cleared only when it really returns)
@@ -346,9 +346,9 @@ type containerResult struct {
 }
 
 // lookupOnly adapts a single-container lookup to the source: no list.
-func lookupOnly(lookup func(context.Context, int) (container.Info, error)) func(context.Context, int) (container.Overview, error) {
-	return func(ctx context.Context, port int) (container.Overview, error) {
-		info, err := lookup(ctx, port)
+func lookupOnly(lookup func(context.Context, int) (container.Info, error)) func(context.Context, container.Target) (container.Overview, error) {
+	return func(ctx context.Context, t container.Target) (container.Overview, error) {
+		info, err := lookup(ctx, t.Port)
 		if err != nil && !errors.Is(err, container.ErrNotFound) {
 			return container.Overview{}, err
 		}
@@ -400,7 +400,7 @@ func (c *Collector) pollContainer(now time.Time) {
 	case now.Sub(ct.busySeen) >= containerAge:
 		ct.info, ct.list = nil, nil
 	}
-	if ct.dead || ct.port == 0 || busy || !c.sourcesAllowed() ||
+	if ct.dead || (ct.target.Port == 0 && ct.target.Name == "") || busy || !c.sourcesAllowed() ||
 		(!ct.lastRun.IsZero() && now.Sub(ct.lastRun) < containerEvery) {
 		return
 	}
@@ -408,10 +408,10 @@ func (c *Collector) pollContainer(now time.Time) {
 	ct.mu.Lock()
 	ct.busy = true
 	ct.mu.Unlock()
-	read, port := ct.read, ct.port
+	read, target := ct.read, ct.target
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), containerTimeout)
-		ov, err := read(ctx, port)
+		ov, err := read(ctx, target)
 		cancel()
 		ct.mu.Lock()
 		ct.latest = &containerResult{ov: ov, err: err, at: now}

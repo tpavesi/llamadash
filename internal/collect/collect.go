@@ -43,13 +43,13 @@ type Config struct {
 	URL, APIKey string
 	Interval    time.Duration
 	GPU         GPUMode
-	GPUQuery    func(context.Context) ([]gpu.GPU, error)                            // nil -> gpu.Query; tests inject
-	CPUPower    func(now time.Time) (watts, joules float64, ok bool, err error)     // nil -> cpupower.Reader on the default root
-	Host        func() (host.Info, error)                                           // nil -> host.Reader on /proc
-	Proc        func(now time.Time) (procstat.Info, error)                          // nil -> procstat.Reader for llama-server
-	Hwmon       func() (hwmon.Reading, error)                                       // nil -> hwmon.Reader on /sys/class/hwmon
-	Container   func(ctx context.Context, hostPort int) (container.Info, error)     // used when Docker is nil; no list
-	Docker      func(ctx context.Context, hostPort int) (container.Overview, error) // nil -> container.Read (or Container)
+	GPUQuery    func(context.Context) ([]gpu.GPU, error)                                  // nil -> gpu.Query; tests inject
+	CPUPower    func(now time.Time) (watts, joules float64, ok bool, err error)           // nil -> cpupower.Reader on the default root
+	Host        func() (host.Info, error)                                                 // nil -> host.Reader on /proc
+	Proc        func(now time.Time) (procstat.Info, error)                                // nil -> procstat.Reader for llama-server
+	Hwmon       func() (hwmon.Reading, error)                                             // nil -> hwmon.Reader on /sys/class/hwmon
+	Container   func(ctx context.Context, hostPort int) (container.Info, error)           // used when Docker is nil; no list
+	Docker      func(ctx context.Context, t container.Target) (container.Overview, error) // nil -> container.Read (or Container)
 
 	KWhPrice   float64  // 0 = cost off
 	Currency   string   // "" or a three-letter code
@@ -58,6 +58,9 @@ type Config struct {
 	DBReadOnly bool     // another llamadash records to the database: Store only reads
 	OneShot    bool     // --once / --frame: two polls, no integrated interval to speak of
 	PSUWatts   float64  // the power supply's maximum wattage; 0 = not set
+	// ContainerName names the llama-server container; "" = the one publishing
+	// the URL's port.
+	ContainerName string
 
 	// KnownFans are the identities (hwmon.Fan.Key) of fans seen spinning in
 	// earlier runs: shown from the first reading, stopped or missing included.

@@ -235,6 +235,18 @@ for _k in LLAMADASH_LED LLAMADASH_LED_CMD LLAMADASH_LED_DEVICE LLAMADASH_LED_BRI
 	fi
 done
 
+# The llama-server container's name is not asked about either; a line already in
+# the settings file is kept if the program accepts it.
+CTR_NOTE="# Name of the llama-server container, instead of the one publishing the port."
+CTR=$(conf_get LLAMADASH_CONTAINER)
+if [ -n "$CTR" ]; then
+	say "LLAMADASH_CONTAINER=$CTR" >"$TMP/ctr.conf"
+	if ! "$TMP/llamadash" --config "$TMP/ctr.conf" --version >/dev/null 2>&1; then
+		say "  (the container setting LLAMADASH_CONTAINER=$CTR is not valid and is dropped)"
+		CTR=
+	fi
+fi
+
 SERVICE=n
 START=n
 if [ -n "$UNIT_SRC" ] && command -v systemctl >/dev/null 2>&1; then
@@ -353,6 +365,7 @@ say "              LLAMADASH_URL=$URL"
 [ -z "$AXIS" ] || printf '%s' "$AXIS" | sed 's/^/              /; s/$/  (learned chart scale, kept)/'
 [ -z "$FANS" ] || say "              LLAMADASH_KNOWN_FANS=$FANS  (fans seen spinning, kept)"
 [ -z "$LED" ] || printf '%s' "$LED" | sed 's/^/              /; s/$/  (status lighting, kept)/'
+[ -z "$CTR" ] || say "              LLAMADASH_CONTAINER=$CTR  (llama-server container, kept)"
 if [ "$SERVICE" = y ]; then
 	say "  install   $UNIT_DIR/llamadash.service, enabled at boot"
 	[ "$START" = n ] || say "  start     the dashboard on tty1 now (the login prompt there stops)"
@@ -418,6 +431,11 @@ mode=644
 		say
 		say "$LED_NOTE"
 		printf '%s' "$LED"
+	fi
+	if [ -n "$CTR" ]; then
+		say
+		say "$CTR_NOTE"
+		say "LLAMADASH_CONTAINER=$CTR"
 	fi
 } >"$TMP/llamadash.conf"
 install -m "$mode" "$TMP/llamadash.conf" "$CONF"
