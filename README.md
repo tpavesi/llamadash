@@ -123,9 +123,12 @@ A plain 80x24 terminal keeps the essentials:
   when `unhealthy` (without colour: `starting!`, `unhealthy!!`).
 - **Containers**: every Docker container on the machine as a status light and
   its name: green running, amber starting (health check starting, restarting,
-  or the llama-server still loading its model), red failed (dead, unhealthy, or
-  exited with an error code, shown in brackets), dim stopped on purpose. The
-  title counts them; without colour the marks are `+`, `~`, `!` and `-`.
+  or the llama-server still loading its model), red failed (dead, or running
+  but unhealthy), dim stopped. A stopped container is never red, whatever its
+  exit code, because many servers exit with an error code when `docker stop`
+  asks them to; an exit code other than 0, 137 or 143 is shown in brackets,
+  dimmed. The title counts them; without colour the marks are `+`, `~`, `!` and
+  `-`.
 - **Energy**: live power in watts (GPU and CPU package) and, with the power
   supply's wattage set, its share of that (`578 W  of 1000 W psu (58%)`). With the
   wattage set the figure is green below 80% of it, amber from 80% and red from
@@ -175,7 +178,9 @@ What counts is what the screen marks amber or red: the server's health in the
 header, a database that is off, a panel whose data is stale, the
 hint shown instead of the slots, GPU temperature and memory, host memory and
 CPU temperature, a stopped fan, the llama-server container, any container in
-the Containers panel, and the total power draw against the power supply. So
+the Containers panel that is starting, unhealthy or dead (a stopped one never
+counts, whatever its exit code), and the total power draw against the power
+supply. So
 "server unreachable" is red, "model loading" is amber, a GPU at 80°C is amber
 and at 90°C red.
 
@@ -617,7 +622,7 @@ docker image rm llamadash-openrgb
 | No GPU panel | `nvidia-smi` is not on the `PATH` of the user running the dashboard, the GPU is not NVIDIA, or `--url` is not a loopback address (add `--gpu`). |
 | Power shows GPU only, cost line says `(gpu, ...)` | CPU package power needs root, and a CPU with RAPL counters. |
 | No container line | `docker` is missing or the user may not use it; run as root or add the user to the `docker` group. Only the container publishing the server's port is shown, unless `LLAMADASH_CONTAINER` names it: check the name against `docker ps -a`. |
-| A red container that exited with `(128)` at boot, Docker saying "cannot assign requested address" | It was started before the network address it binds its port to existed. `docker start NAME` brings it up; publishing the port on `0.0.0.0` or `127.0.0.1` instead of a LAN address avoids it. |
+| A container that exited with `(128)` at boot, Docker saying "cannot assign requested address" | It was started before the network address it binds its port to existed. `docker start NAME` brings it up; publishing the port on `0.0.0.0` or `127.0.0.1` instead of a LAN address avoids it. |
 | No fans row | The kernel driver for the board's sensor chip is not loaded. The installer finds and loads it (question 8). By hand: `sensors-detect` (package `lm-sensors`) names it, commonly `nct6775` or `it87`; `sudo modprobe nct6775` loads it and adding the name to `/etc/modules` makes it permanent. Several ASRock boards need `nct6683`, and on older kernels `modprobe nct6683 force=1` (unload it first with `rmmod nct6683`). The dashboard looks again every minute. GPU fans are in the GPU panel. |
 | No llama-server process line | No process with the command name `llama-server` is visible on this machine. |
 | `db: off (...)` in the header | The database could not be opened; the dashboard runs without history. For `corrupt` or `not a database`: stop the dashboard, move the file aside (with its `-wal` and `-shm` files) and start again; a new one is created. |

@@ -163,23 +163,42 @@ func TestClassify(t *testing.T) {
 		{"exited", "", 0, true}:               LevelOff,
 		{"exited", "", 137, true}:             LevelOff,
 		{"exited", "", 143, true}:             LevelOff,
-		{"exited", "", 1, true}:               LevelFailed,
-		{"exited", "", 2, true}:               LevelFailed,
-		{"exited", "", 128, true}:             LevelFailed,
-		{"exited", "", 139, true}:             LevelFailed,
-		{"exited", "", 255, true}:             LevelFailed,
+		// a stopped container is never a failure, whatever its exit code
+		{"exited", "", 1, true}:               LevelOff,
+		{"exited", "", 2, true}:               LevelOff,
+		{"exited", "", 128, true}:             LevelOff,
+		{"exited", "", 139, true}:             LevelOff,
+		{"exited", "", 255, true}:             LevelOff,
 		{"exited", "", 0, false}:              LevelOff,
 		{"", "", 0, false}:                    LevelOff,
 		{"frobnicating", "healthy", 0, false}: LevelOff,
 		{"Running", "", 0, false}:             LevelOff,
 	}
 	for k, want := range cases {
-		if got := Classify(k.state, k.health, k.exit, k.hasExit); got != want {
+		if got := Classify(k.state, k.health); got != want {
 			t.Errorf("%+v: %v, want %v", k, got, want)
 		}
 		e := Entry{State: k.state, Health: k.health, ExitCode: k.exit, HasExit: k.hasExit}
 		if e.Level() != want {
 			t.Errorf("Entry.Level %+v", k)
+		}
+	}
+}
+
+// An exit code worth showing: an exited container's, and not one of the codes
+// a deliberate stop leaves.
+func TestUnusualExit(t *testing.T) {
+	for e, want := range map[Entry]bool{
+		{State: "exited", ExitCode: 1, HasExit: true}:   true,
+		{State: "exited", ExitCode: 128, HasExit: true}: true,
+		{State: "exited", ExitCode: 0, HasExit: true}:   false,
+		{State: "exited", ExitCode: 137, HasExit: true}: false,
+		{State: "exited", ExitCode: 143, HasExit: true}: false,
+		{State: "exited", ExitCode: 1}:                  false, // no code read
+		{State: "running", ExitCode: 1, HasExit: true}:  false,
+	} {
+		if got := e.UnusualExit(); got != want {
+			t.Errorf("%+v: %v, want %v", e, got, want)
 		}
 	}
 }

@@ -23,10 +23,10 @@ type Entry struct {
 type Level int
 
 const (
-	LevelOff      Level = iota // stopped on purpose, or a state not known
+	LevelOff      Level = iota // stopped, whatever the exit code, or a state not known
 	LevelOK                    // running, healthy or without a healthcheck
 	LevelStarting              // health starting, or restarting
-	LevelFailed                // dead, unhealthy, or exited with an error code
+	LevelFailed                // dead, or running but unhealthy
 )
 
 func (l Level) String() string {
@@ -41,11 +41,12 @@ func (l Level) String() string {
 	return "off"
 }
 
-// Classify is the level of a container in state with health and, for an exited
-// one, its exit code. Exit codes 0, 137 (killed, as `docker stop` does after its
-// timeout) and 143 (terminated) are a stop, not a failure; an exit code that is
-// not known is too. Unknown states are off.
-func Classify(state, health string, exitCode int, hasExit bool) Level {
+// Classify is the level of a container in state with health. An exited
+// container is off whatever its exit code: many servers exit with an error code
+// when `docker stop` asks them to, so a container someone stopped would
+// otherwise stay red (UnusualExit still lets the code be shown). Unknown states
+// are off.
+func Classify(state, health string) Level {
 	switch state {
 	case "running":
 		switch health {
@@ -59,16 +60,19 @@ func Classify(state, health string, exitCode int, hasExit bool) Level {
 		return LevelStarting
 	case "dead":
 		return LevelFailed
-	case "exited":
-		if hasExit && exitCode != 0 && exitCode != 137 && exitCode != 143 {
-			return LevelFailed
-		}
 	}
 	return LevelOff
 }
 
 // Level is Classify of e.
-func (e Entry) Level() Level { return Classify(e.State, e.Health, e.ExitCode, e.HasExit) }
+func (e Entry) Level() Level { return Classify(e.State, e.Health) }
+
+// UnusualExit reports an exited container whose exit code is not one a
+// deliberate stop leaves: 0, 137 (killed, as `docker stop` does after its
+// timeout) or 143 (terminated). Such a code is worth showing, not alarming.
+func (e Entry) UnusualExit() bool {
+	return e.State == "exited" && e.HasExit && e.ExitCode != 0 && e.ExitCode != 137 && e.ExitCode != 143
+}
 
 // parseHealth reads the health docker appends to a status text.
 func parseHealth(status string) string {

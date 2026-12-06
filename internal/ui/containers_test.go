@@ -13,7 +13,8 @@ import (
 )
 
 // containersFixture is 5 running (the llama container among them, unhealthy by
-// Docker but answering ok), 1 starting, 1 failed and 8 stopped containers.
+// Docker but answering ok), 1 starting, 1 failed and 9 stopped containers, one
+// of them stopped with an error code.
 func containersFixture() []container.Entry {
 	run := func(n, health string) container.Entry {
 		return container.Entry{Name: n, State: "running", Health: health}
@@ -26,7 +27,7 @@ func containersFixture() []container.Entry {
 	return []container.Entry{
 		run("web-1", "healthy"), llama, run("db-1", ""), run("proxy-1", "healthy"), run("cache-1", ""),
 		run("search-1", "starting"),
-		exited("tts-1", 128),
+		{Name: "tts-1", State: "dead"}, exited("crashy-1", 128),
 		exited("batch-1", 0), exited("old-1", 137), exited("old-2", 143),
 		{Name: "fresh-1", State: "created"}, {Name: "pausy-1", State: "paused"}, {Name: "going-1", State: "removing"},
 		{Name: "weird-1", State: "frobnicating"}, exited("unknown-1", 0),
@@ -66,7 +67,7 @@ func TestContainersPanel(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("no panel:\n%s", strings.Join(plain, "\n"))
 	}
-	if !strings.Contains(plain[i], "Containers ─ 5 running, 1 starting, 1 failed, 8 stopped ") {
+	if !strings.Contains(plain[i], "Containers ─ 5 running, 1 starting, 1 failed, 9 stopped ") {
 		t.Errorf("title %q", plain[i])
 	}
 	// directly after the llama-server panel
@@ -78,8 +79,8 @@ func TestContainersPanel(t *testing.T) {
 		cl[i] = strings.TrimSpace(stripANSI(cl[i]))
 	}
 	c := strings.Join(cl, "  ")
-	want := "■ tts-1 (128)  ■ search-1  ■ cache-1  ■ db-1  ■ llama-server-main  ■ proxy-1  ■ web-1  ■ batch-1  ■ fresh-1  " +
-		"■ going-1  ■ old-1  ■ old-2  ■ pausy-1  ■ unknown-1  ■ weird-1"
+	want := "■ tts-1  ■ search-1  ■ cache-1  ■ db-1  ■ llama-server-main  ■ proxy-1  ■ web-1  ■ batch-1  ■ crashy-1 (128)  " +
+		"■ fresh-1  ■ going-1  ■ old-1  ■ old-2  ■ pausy-1  ■ unknown-1  ■ weird-1"
 	if len(cl) != 2 || c != want {
 		t.Errorf("content\n%q\nwant\n%q", c, want)
 	}
@@ -90,6 +91,8 @@ func TestContainersPanel(t *testing.T) {
 		r.paint(rWarn, "■") + " " + r.paint(rValue, "search-1"),
 		r.paint(rGood, "■") + " " + r.paint(rValue, "llama-server-main"),
 		r.paint(rDim, "■") + " " + r.paint(rDim, "batch-1"),
+		// stopped with an error code: grey, the code shown, never red
+		r.paint(rDim, "■") + " " + r.paint(rDim, "crashy-1") + " " + r.paint(rDim, "(128)"),
 	} {
 		if !strings.Contains(all, w) {
 			t.Errorf("missing %q", w)
@@ -123,7 +126,7 @@ func TestContainersLlamaOverride(t *testing.T) {
 		{"health error", func(s *collect.Snapshot, e *container.Entry) { s.Health.Status = "error" }, container.LevelStarting},
 		{"exited 128", func(s *collect.Snapshot, e *container.Entry) {
 			s.Reachable, e.State, e.ExitCode, e.HasExit = false, "exited", 128, true
-		}, container.LevelFailed},
+		}, container.LevelOff},
 		{"stopped", func(s *collect.Snapshot, e *container.Entry) { e.State, e.HasExit = "exited", true }, container.LevelOff},
 		{"not the llama one", func(s *collect.Snapshot, e *container.Entry) { e.Llama = false }, container.LevelFailed},
 	}
@@ -143,13 +146,14 @@ func TestContainersMarks(t *testing.T) {
 	}
 	o := opts(135, 120, s)
 	o.NoColor = true
-	if c := content(o); !strings.Contains(c, "! tts-1 (128)  ~ search-1  + cache-1") || !strings.Contains(c, "- batch-1") ||
+	if c := content(o); !strings.Contains(c, "! tts-1  ~ search-1  + cache-1") || !strings.Contains(c, "- batch-1") ||
+		!strings.Contains(c, "- crashy-1 (128)") ||
 		strings.Contains(c, "■") || strings.Contains(c, "\x1b") {
 		t.Errorf("NO_COLOR marks:\n%s", c)
 	}
 	o.NoColor, o.ASCII = false, true
 	r := newRenderer(s, o)
-	if c := content(o); !strings.Contains(stripANSI(c), "! tts-1 (128)  ~ search-1  + cache-1") ||
+	if c := content(o); !strings.Contains(stripANSI(c), "! tts-1  ~ search-1  + cache-1") ||
 		!strings.Contains(c, r.paint(rBad, "!")) || !strings.Contains(c, r.paint(rGood, "+")) {
 		t.Errorf("ASCII marks:\n%q", c)
 	}
@@ -219,7 +223,7 @@ func TestRenderPlainContainers(t *testing.T) {
 	s := withContainers(fullSnapshot(t))
 	out := RenderPlain(s)
 	assertPlain(t, out)
-	if !strings.Contains(out, "\ncontainers  5 running, 1 starting, 1 failed, 8 stopped  failed: tts-1 (128)  starting: search-1\n") {
+	if !strings.Contains(out, "\ncontainers  5 running, 1 starting, 1 failed, 9 stopped  failed: tts-1  starting: search-1  stopped with an error: crashy-1 (128)\n") {
 		t.Errorf("plain:\n%s", out)
 	}
 	s.Containers = containersFixture()[:5]

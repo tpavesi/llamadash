@@ -103,15 +103,16 @@ func (r *renderer) ctMark(l container.Level) string {
 	return r.paint(ro, mark)
 }
 
-// ctLabel is one item: mark, name (cut to ctNameMax) and a failed container's exit code.
+// ctLabel is one item: mark, name (cut to ctNameMax) and, greyed like the name,
+// the exit code of a container that stopped with an unusual one.
 func (r *renderer) ctLabel(it ctItem) string {
 	name, ro := ansi.Truncate(ascii(it.e.Name), ctNameMax, ""), rValue
 	if it.level == container.LevelOff {
 		ro = rDim
 	}
 	l := r.ctMark(it.level) + " " + r.paint(ro, name)
-	if it.level == container.LevelFailed && it.e.HasExit {
-		l += " " + r.paint(rLabel, fmt.Sprintf("(%d)", it.e.ExitCode))
+	if it.e.UnusualExit() {
+		l += " " + r.paint(ro, fmt.Sprintf("(%d)", it.e.ExitCode))
 	}
 	return l
 }
@@ -168,24 +169,24 @@ func (r *renderer) containersPanel(iw int) panel {
 	return r.staled(p, r.containersStale())
 }
 
-// plainContainers is the --once line: the counts, then the failed and starting ones.
+// plainContainers is the --once line: the counts, then the failed and starting
+// ones, and the stopped ones with an unusual exit code.
 func plainContainers(line func(string, ...any), s collect.Snapshot) {
 	if len(s.Containers) == 0 {
 		return
 	}
 	items := ctItems(s)
 	l := "containers  " + ctSummary(items)
-	var failed, starting []string
+	var failed, starting, stoppedErr []string
 	for _, it := range items {
 		name := ascii(it.e.Name)
-		switch it.level {
-		case container.LevelFailed:
-			if it.e.HasExit {
-				name += fmt.Sprintf(" (%d)", it.e.ExitCode)
-			}
+		switch {
+		case it.level == container.LevelFailed:
 			failed = append(failed, name)
-		case container.LevelStarting:
+		case it.level == container.LevelStarting:
 			starting = append(starting, name)
+		case it.e.UnusualExit():
+			stoppedErr = append(stoppedErr, fmt.Sprintf("%s (%d)", name, it.e.ExitCode))
 		}
 	}
 	if len(failed) > 0 {
@@ -193,6 +194,9 @@ func plainContainers(line func(string, ...any), s collect.Snapshot) {
 	}
 	if len(starting) > 0 {
 		l += "  starting: " + strings.Join(starting, ", ")
+	}
+	if len(stoppedErr) > 0 {
+		l += "  stopped with an error: " + strings.Join(stoppedErr, ", ")
 	}
 	line("%s", l)
 }

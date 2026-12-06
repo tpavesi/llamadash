@@ -112,8 +112,11 @@ func TestStatusMatchesScreen(t *testing.T) {
 			s.Containers = append(s.Containers, container.Entry{Name: "b", State: "restarting"})
 		}, LevelWarn},
 		{"list failed", func(s *collect.Snapshot) {
-			s.Containers = append(s.Containers, container.Entry{Name: "b", State: "exited", ExitCode: 1, HasExit: true})
+			s.Containers = append(s.Containers, container.Entry{Name: "b", State: "dead"})
 		}, LevelBad},
+		{"list stopped with an error code", func(s *collect.Snapshot) {
+			s.Containers = append(s.Containers, container.Entry{Name: "b", State: "exited", ExitCode: 1, HasExit: true})
+		}, LevelOK},
 		{"list stopped", func(s *collect.Snapshot) {
 			s.Containers = append(s.Containers, container.Entry{Name: "b", State: "exited", HasExit: true})
 		}, LevelOK},
