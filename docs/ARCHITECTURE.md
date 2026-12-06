@@ -211,7 +211,7 @@ There are two kinds of keys:
 
 - **Set by a person** (`LLAMADASH_URL`, `LLAMADASH_KWH_PRICE`,
   `LLAMADASH_PSU_WATTS`, `LLAMADASH_LED`, `LLAMADASH_LED_CMD`,
-  `LLAMADASH_LED_DEVICE`, …). An unknown key or a bad value is an error and the
+  `LLAMADASH_LED_DEVICE`, `LLAMADASH_LED_BRIGHTNESS`, …). An unknown key or a bad value is an error and the
   program exits with status 2. The systemd unit does not restart on status 2,
   so a typo does not cause a restart loop.
 - **Maintained by the program** (`LLAMADASH_AXIS_*`, `LLAMADASH_KNOWN_FANS`).

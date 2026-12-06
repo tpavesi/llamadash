@@ -223,7 +223,7 @@ fi
 # lines already in the settings file are kept, each only if the program accepts it.
 LED_NOTE="# Status lighting through OpenRGB (see the README, \"Status lighting\")."
 LED=
-for _k in LLAMADASH_LED LLAMADASH_LED_CMD LLAMADASH_LED_DEVICE; do
+for _k in LLAMADASH_LED LLAMADASH_LED_CMD LLAMADASH_LED_DEVICE LLAMADASH_LED_BRIGHTNESS; do
 	_v=$(conf_get "$_k")
 	[ -n "$_v" ] || continue
 	say "$_k=$_v" >"$TMP/led.conf"

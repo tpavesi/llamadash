@@ -58,6 +58,7 @@ type options struct {
 	led         bool           // show the status on the motherboard lighting
 	ledCmd      string         // the openrgb program
 	ledDevice   string         // "" = every motherboard openrgb finds
+	ledBright   int            // percent of full colour on the lights, 1..100
 }
 
 // scales are the chart tops to start from: the power chart goes to the larger of
@@ -111,6 +112,7 @@ func parseArgs(args []string, env func(string) string, stderr io.Writer) (option
 	fs.BoolVar(&o.led, "led", ledOn, "show the dashboard's worst colour on the motherboard lighting, through OpenRGB (env LLAMADASH_LED=on)")
 	fs.StringVar(&o.ledCmd, "led-cmd", ledCmd, "the openrgb program, a name on PATH or a path (env LLAMADASH_LED_CMD)")
 	fs.StringVar(&o.ledDevice, "led-device", env("LLAMADASH_LED_DEVICE"), "drive the OpenRGB device with this name instead of every motherboard (env LLAMADASH_LED_DEVICE)")
+	bright := fs.String("led-brightness", env("LLAMADASH_LED_BRIGHTNESS"), "brightness of the lights as a percentage, 1 to 100 (env LLAMADASH_LED_BRIGHTNESS; default 100)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return o, err, 0
@@ -123,7 +125,7 @@ func parseArgs(args []string, env func(string) string, stderr io.Writer) (option
 	if code, err := scaleArgs(&o, *psu, env, stderr); code >= 0 {
 		return o, err, code
 	}
-	if code, err := ledArgs(&o, env, stderr); code >= 0 {
+	if code, err := ledArgs(&o, *bright, env, stderr); code >= 0 {
 		return o, err, code
 	}
 	o.confFile = confFile

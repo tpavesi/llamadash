@@ -112,28 +112,38 @@ func TestArgs(t *testing.T) {
 	head := []string{"--noautoconnect", "--config", "/x"}
 	for st, colour := range map[State]string{Green: "00FF00", Amber: "FF7E00", Red: "FF0000"} {
 		want := append(slices.Clone(head), "-d", "0", "-m", "Static", "-c", colour)
-		if got := Args(devs[:1], st, "/x"); !slices.Equal(got, want) {
+		if got := Args(devs[:1], st, "/x", 100); !slices.Equal(got, want) {
 			t.Errorf("state %d: %q, want %q", st, got, want)
 		}
 	}
-	if got, want := Args(devs[:1], Off, "/x"), append(slices.Clone(head), "-d", "0", "-m", "Off"); !slices.Equal(got, want) {
+	if got, want := Args(devs[:1], Off, "/x", 100), append(slices.Clone(head), "-d", "0", "-m", "Off"); !slices.Equal(got, want) {
 		t.Errorf("off: %q, want %q", got, want)
 	}
 	// a device without an Off mode goes black instead
 	want := append(slices.Clone(head), "-d", "1", "-m", "Static", "-c", "000000")
-	if got := Args(devs[1:], Off, "/x"); !slices.Equal(got, want) {
+	if got := Args(devs[1:], Off, "/x", 100); !slices.Equal(got, want) {
 		t.Errorf("off without an Off mode: %q, want %q", got, want)
 	}
 	want = append(slices.Clone(head), "-d", "0", "-m", "Static", "-c", "FF0000", "-d", "1", "-m", "Static", "-c", "FF0000")
-	if got := Args(devs, Red, "/x"); !slices.Equal(got, want) {
+	if got := Args(devs, Red, "/x", 100); !slices.Equal(got, want) {
 		t.Errorf("two devices: %q, want %q", got, want)
 	}
-	if got := Args(nil, Red, "/x"); got != nil {
+	if got := Args(nil, Red, "/x", 100); got != nil {
 		t.Errorf("no devices: %q, want nil", got)
 	}
 	// a state out of range is treated as off, never as a colour
-	if got := Args(devs[:1], State(9), "/x"); !slices.Equal(got, append(slices.Clone(head), "-d", "0", "-m", "Off")) {
+	if got := Args(devs[:1], State(9), "/x", 100); !slices.Equal(got, append(slices.Clone(head), "-d", "0", "-m", "Off")) {
 		t.Errorf("unknown state: %q", got)
+	}
+	// brightness scales the colour; a lit channel never rounds down to dark
+	for pct, colour := range map[int]string{10: "1A0D00", 50: "803F00", 1: "030100", 0: "FF7E00", 250: "FF7E00"} {
+		want := append(slices.Clone(head), "-d", "0", "-m", "Static", "-c", colour)
+		if got := Args(devs[:1], Amber, "/x", pct); !slices.Equal(got, want) {
+			t.Errorf("amber at %d%%: %q, want %q", pct, got, want)
+		}
+	}
+	if got, want := Args(devs[1:], Off, "/x", 10), append(slices.Clone(head), "-d", "1", "-m", "Static", "-c", "000000"); !slices.Equal(got, want) {
+		t.Errorf("off at 10%%: %q, want %q", got, want)
 	}
 	if got, want := ListArgs("/x"), []string{"--noautoconnect", "--config", "/x", "--list-detailed"}; !slices.Equal(got, want) {
 		t.Errorf("ListArgs = %q, want %q", got, want)

@@ -15,6 +15,7 @@ import (
 type Config struct {
 	Run        Runner                    // nil: the controller does nothing
 	Device     string                    // "" = every motherboard
+	Brightness int                       // percent of full colour, 1..100; 0 -> 100
 	ConfigDir  string                    // openrgb's --config directory; created 0700 when missing
 	Lock       func() (io.Closer, error) // nil: always the owner. An error means another copy owns the lights.
 	Now        func() time.Time          // nil: time.Now
@@ -281,6 +282,6 @@ func (c *Controller) apply(ctx context.Context, st State) error {
 		c.devs = devs
 	}
 	c.touched = true
-	_, err := c.cfg.Run(ctx, Args(c.devs, st, dir)...)
+	_, err := c.cfg.Run(ctx, Args(c.devs, st, dir, c.cfg.Brightness)...)
 	return err
 }

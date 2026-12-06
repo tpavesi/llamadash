@@ -30,7 +30,7 @@ func TestLEDSettings(t *testing.T) {
 		o, _, code := parseArgs(args, envFn(env), &errs)
 		return o, code, errs.String()
 	}
-	if o, code, _ := parse(nil, nil); code != -1 || o.led || o.ledCmd != "openrgb" || o.ledDevice != "" {
+	if o, code, _ := parse(nil, nil); code != -1 || o.led || o.ledCmd != "openrgb" || o.ledDevice != "" || o.ledBright != 100 {
 		t.Errorf("defaults: code %d, %+v", code, o)
 	}
 	for _, v := range []string{"on", "ON", " on "} {
@@ -75,9 +75,23 @@ func TestLEDSettings(t *testing.T) {
 	if _, code, _ := parse(nil, map[string]string{"LLAMADASH_LED_DEVICE": strings.Repeat("d", 64), "LLAMADASH_LED_CMD": strings.Repeat("c", 4096)}); code != -1 {
 		t.Errorf("values at the limits: code %d", code)
 	}
-	conf := writeConf(t, "LLAMADASH_LED=on\nLLAMADASH_LED_CMD=/opt/openrgb/openrgb\nLLAMADASH_LED_DEVICE=Example Board\n")
+	for v, want := range map[string]int{"10": 10, " 10 ": 10, "10%": 10, "1": 1, "100": 100} {
+		if o, code, errs := parse(nil, map[string]string{"LLAMADASH_LED_BRIGHTNESS": v}); code != -1 || o.ledBright != want {
+			t.Errorf("LLAMADASH_LED_BRIGHTNESS=%q: code %d brightness %d %s", v, code, o.ledBright, errs)
+		}
+	}
+	for _, v := range []string{"0", "101", "-5", "dim", "10.5", "1e1", "%"} {
+		_, code, errs := parse(nil, map[string]string{"LLAMADASH_LED_BRIGHTNESS": v})
+		if code != 2 || !strings.Contains(errs, "llamadash: --led-brightness (LLAMADASH_LED_BRIGHTNESS) must be a percentage from 1 to 100") {
+			t.Errorf("LLAMADASH_LED_BRIGHTNESS=%q: code %d, %q", v, code, errs)
+		}
+	}
+	if o, code, _ := parse([]string{"--led-brightness", "25"}, map[string]string{"LLAMADASH_LED_BRIGHTNESS": "10"}); code != -1 || o.ledBright != 25 {
+		t.Errorf("flag over setting: code %d brightness %d", code, o.ledBright)
+	}
+	conf := writeConf(t, "LLAMADASH_LED=on\nLLAMADASH_LED_CMD=/opt/openrgb/openrgb\nLLAMADASH_LED_DEVICE=Example Board\nLLAMADASH_LED_BRIGHTNESS=10\n")
 	o, code, errs := parse(nil, map[string]string{"LLAMADASH_CONFIG": conf})
-	if code != -1 || !o.led || o.ledCmd != "/opt/openrgb/openrgb" || o.ledDevice != "Example Board" {
+	if code != -1 || !o.led || o.ledCmd != "/opt/openrgb/openrgb" || o.ledDevice != "Example Board" || o.ledBright != 10 {
 		t.Errorf("settings file: code %d, %+v %s", code, o, errs)
 	}
 }

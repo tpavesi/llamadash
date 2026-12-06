@@ -157,10 +157,34 @@ func base(configDir string) []string {
 	return []string{"--noautoconnect", "--config", configDir}
 }
 
-// Args is the openrgb argument list that puts every device in st (nil without
-// devices). Off is the device's Off mode, or black when it has none. Only
-// device numbers and fixed words are passed on, never a name openrgb printed.
-func Args(devs []Device, st State, configDir string) []string {
+// dim scales an RRGGBB colour to pct percent. The colour itself is scaled
+// rather than using openrgb's brightness, which many boards ignore in Static
+// mode. A lit channel keeps at least 1 so the hue survives a low setting.
+// pct outside 1..99 is full brightness.
+func dim(colour string, pct int) string {
+	if pct <= 0 || pct >= 100 {
+		return colour
+	}
+	v, err := strconv.ParseUint(colour, 16, 32)
+	if err != nil {
+		return colour
+	}
+	out := uint64(0)
+	for shift := 16; shift >= 0; shift -= 8 {
+		c := (v >> shift) & 0xFF
+		if c > 0 {
+			c = max(1, (c*uint64(pct)+50)/100)
+		}
+		out |= c << shift
+	}
+	return strings.ToUpper(strconv.FormatUint(out|1<<24, 16)[1:])
+}
+
+// Args is the openrgb argument list that puts every device in st at pct
+// percent brightness (nil without devices). Off is the device's Off mode, or
+// black when it has none. Only device numbers and fixed words are passed on,
+// never a name openrgb printed.
+func Args(devs []Device, st State, configDir string, pct int) []string {
 	if len(devs) == 0 {
 		return nil
 	}
@@ -170,7 +194,7 @@ func Args(devs []Device, st State, configDir string) []string {
 		colour, ok := colours[st]
 		switch {
 		case ok:
-			args = append(args, "-m", modeStatic, "-c", colour)
+			args = append(args, "-m", modeStatic, "-c", dim(colour, pct))
 		case d.has(modeOff):
 			args = append(args, "-m", modeOff)
 		default:

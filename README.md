@@ -214,6 +214,12 @@ that text (case does not matter), of whatever type. `openrgb --list-detailed`
 prints the names. The colours are plain green `00FF00`, amber `FF7E00` and red
 `FF0000` in the device's `Static` mode.
 
+`LLAMADASH_LED_BRIGHTNESS` dims them: a percentage from 1 to 100, default 100.
+At `10` the colours sent are `001A00`, `1A0D00` and `1A0000`. llamadash scales
+the colour itself rather than using OpenRGB's brightness control, which many
+boards ignore in `Static` mode. How dim a low value looks, and whether amber
+still reads as amber, depends on the board's LEDs.
+
 OpenRGB needs access to the board's controller: run the dashboard as root (the
 boot service does), or install OpenRGB's udev rules for another user. If
 `openrgb` is not on the `PATH` of the user running the dashboard, give its full
@@ -393,8 +399,8 @@ service.
 - Lines are `NAME=value`; a line starting with `#` is a comment. The names are
   the environment variables': `LLAMADASH_URL`, `LLAMADASH_KWH_PRICE`,
   `LLAMADASH_CURRENCY`, `LLAMADASH_DB`, `LLAMA_API_KEY`,
-  `LLAMADASH_PSU_WATTS`, `LLAMADASH_LED`, `LLAMADASH_LED_CMD` and
-  `LLAMADASH_LED_DEVICE`, plus the `LLAMADASH_AXIS_*` and
+  `LLAMADASH_PSU_WATTS`, `LLAMADASH_LED`, `LLAMADASH_LED_CMD`,
+  `LLAMADASH_LED_DEVICE` and `LLAMADASH_LED_BRIGHTNESS`, plus the `LLAMADASH_AXIS_*` and
   `LLAMADASH_KNOWN_FANS` lines llamadash writes itself (see Charts and the
   flags reference).
 - A flag on the command line wins over the environment, which wins over the
@@ -572,6 +578,7 @@ frame and exits.
 | `--led` | off | show the dashboard's worst colour on the motherboard lighting (env `LLAMADASH_LED`, `on` or `off`; `--led=false` overrides `on`); see [Status lighting](#status-lighting) |
 | `--led-cmd` | `openrgb` | the OpenRGB program: a name on `PATH` or a full path, at most 4096 bytes (env `LLAMADASH_LED_CMD`) |
 | `--led-device` | none | set the OpenRGB devices whose name contains this text instead of every motherboard, at most 64 bytes (env `LLAMADASH_LED_DEVICE`) |
+| `--led-brightness` | `100` | brightness of the lighting as a percentage from 1 to 100; `10%` is accepted (env `LLAMADASH_LED_BRIGHTNESS`) |
 | `--ascii` | off | ASCII-only output |
 | `--once` | off | print one plain-text snapshot and exit (not a stable format) |
 | `--frame COLSxROWS` | none | print one dashboard frame of that size and exit, e.g. `--frame 135x120` |

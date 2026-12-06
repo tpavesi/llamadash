@@ -187,7 +187,7 @@ func TestHoldsThreePolls(t *testing.T) {
 		t.Fatalf("runs = %q, want a list then a colour", calls)
 	}
 	devs := ParseDevices(h.f.list)
-	if want := Args(devs, Green, calls[1][2]); !slices.Equal(calls[1], want) {
+	if want := Args(devs, Green, calls[1][2], 100); !slices.Equal(calls[1], want) {
 		t.Errorf("colour run = %q, want %q", calls[1], want)
 	}
 	if want := ListArgs(calls[1][2]); !slices.Equal(calls[0], want) {

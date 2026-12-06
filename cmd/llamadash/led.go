@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"llamadash/internal/collect"
@@ -37,7 +38,7 @@ func hasControl(s string) bool {
 
 // ledArgs checks the lighting settings. A person sets them, so a bad one is an
 // error. It returns -1 when they are fine, else the exit code.
-func ledArgs(o *options, env func(string) string, stderr io.Writer) (int, error) {
+func ledArgs(o *options, bright string, env func(string) string, stderr io.Writer) (int, error) {
 	if _, ok := ledDefault(env); !ok {
 		fmt.Fprintln(stderr, "llamadash: LLAMADASH_LED must be on or off")
 		return 2, errors.New("bad led setting")
@@ -50,6 +51,15 @@ func ledArgs(o *options, env func(string) string, stderr io.Writer) (int, error)
 	if len(o.ledDevice) > maxLEDDevice || hasControl(o.ledDevice) {
 		fmt.Fprintf(stderr, "llamadash: --led-device (LLAMADASH_LED_DEVICE) must be at most %d bytes with no control characters\n", maxLEDDevice)
 		return 2, errors.New("bad led device")
+	}
+	o.ledBright = 100
+	if b := strings.TrimSpace(bright); b != "" {
+		n, err := strconv.Atoi(strings.TrimSuffix(b, "%"))
+		if err != nil || n < 1 || n > 100 {
+			fmt.Fprintln(stderr, "llamadash: --led-brightness (LLAMADASH_LED_BRIGHTNESS) must be a percentage from 1 to 100")
+			return 2, errors.New("bad led brightness")
+		}
+		o.ledBright = n
 	}
 	return -1, nil
 }
@@ -79,10 +89,11 @@ func startLED(o options, c *collect.Collector, env func(string) string, oneShot 
 	}
 	dir := filepath.Join(filepath.Dir(db), "openrgb")
 	return led.New(led.Config{
-		Run:       led.Command(o.ledCmd),
-		Device:    o.ledDevice,
-		ConfigDir: dir,
-		Lock:      ledLock(dir),
+		Run:        led.Command(o.ledCmd),
+		Device:     o.ledDevice,
+		Brightness: o.ledBright,
+		ConfigDir:  dir,
+		Lock:       ledLock(dir),
 	})
 }
 
