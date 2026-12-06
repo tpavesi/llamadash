@@ -1,6 +1,6 @@
 # llamadash
 
-A dedicated dashboard for people who run inference locally: put a monitor on
+A dedicated llama dashboard for people who run inference locally: put a monitor on
 the machine that runs your [llama.cpp](https://github.com/ggml-org/llama.cpp)
 `llama-server` and see everything it is doing, without taking memory or VRAM
 away from the model.
