@@ -219,11 +219,12 @@ if [ -n "$FANS" ]; then
 	fi
 fi
 
-# The status lighting settings (README, "Status lighting") are not asked about;
-# lines already in the settings file are kept, each only if the program accepts it.
+# Whether the status lighting is on, and how OpenRGB is reached, are not asked
+# about (README, "Status lighting"): lines already in the settings file are
+# kept, each only if the program accepts it. Its brightness is asked below.
 LED_NOTE="# Status lighting through OpenRGB (see the README, \"Status lighting\")."
 LED=
-for _k in LLAMADASH_LED LLAMADASH_LED_CMD LLAMADASH_LED_DEVICE LLAMADASH_LED_BRIGHTNESS; do
+for _k in LLAMADASH_LED LLAMADASH_LED_CMD LLAMADASH_LED_DEVICE; do
 	_v=$(conf_get "$_k")
 	[ -n "$_v" ] || continue
 	say "$_k=$_v" >"$TMP/led.conf"
@@ -247,11 +248,42 @@ if [ -n "$CTR" ]; then
 	fi
 fi
 
+# The brightness only matters with the lighting on, so it is only asked then.
+BRIGHT=
+d_bright=$(conf_get LLAMADASH_LED_BRIGHTNESS)
+if [ -n "$d_bright" ]; then
+	say "LLAMADASH_LED_BRIGHTNESS=$d_bright" >"$TMP/bright.conf"
+	"$TMP/llamadash" --config "$TMP/bright.conf" --version >/dev/null 2>&1 || d_bright=
+fi
+case $(conf_get LLAMADASH_LED | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]') in
+on)
+	say
+	say "6. Status lighting brightness"
+	say "   How bright the motherboard lighting shows green, amber and red, as a"
+	say "   percentage from 1 to 100. Type - for full brightness."
+	while :; do
+		ask BRIGHT "   Brightness %" "${d_bright:-100}"
+		[ "$BRIGHT" != "-" ] || BRIGHT=
+		[ -n "$BRIGHT" ] || break
+		say "LLAMADASH_LED_BRIGHTNESS=$BRIGHT" >"$TMP/bright.conf"
+		"$TMP/llamadash" --config "$TMP/bright.conf" --version >/dev/null 2>&1 && break
+		say "   Please give a whole number from 1 to 100, or - ."
+	done
+	# 100 is the default: no line needed
+	[ "$BRIGHT" != 100 ] || BRIGHT=
+	;;
+*)
+	say
+	say "6. Status lighting brightness: skipped (the lighting is off; see the README,"
+	say "   \"Status lighting\", to switch it on)."
+	;;
+esac
+
 SERVICE=n
 START=n
 if [ -n "$UNIT_SRC" ] && command -v systemctl >/dev/null 2>&1; then
 	say
-	say "6. Start at boot"
+	say "7. Start at boot"
 	say "   Show the dashboard on this machine's own monitor (the first console,"
 	say "   tty1) from boot, in place of the login prompt there. Other consoles"
 	say "   (Alt+F2) keep their login prompt."
@@ -261,7 +293,7 @@ if [ -n "$UNIT_SRC" ] && command -v systemctl >/dev/null 2>&1; then
 	fi
 else
 	say
-	say "6. Start at boot: skipped (no systemd here, or llamadash.service not found)."
+	say "7. Start at boot: skipped (no systemd here, or llamadash.service not found)."
 fi
 
 # ---- fan sensors -------------------------------------------------------------
@@ -293,7 +325,7 @@ FAN_MOD=
 FAN_OPT=
 FAN_LOADED=n
 say
-say "7. Fan sensors"
+say "8. Fan sensors"
 fans=$(fan_count)
 if [ "$fans" -gt 0 ]; then
 	say "   $fans motherboard fan readings are available. Nothing to do."
@@ -365,6 +397,7 @@ say "              LLAMADASH_URL=$URL"
 [ -z "$AXIS" ] || printf '%s' "$AXIS" | sed 's/^/              /; s/$/  (learned chart scale, kept)/'
 [ -z "$FANS" ] || say "              LLAMADASH_KNOWN_FANS=$FANS  (fans seen spinning, kept)"
 [ -z "$LED" ] || printf '%s' "$LED" | sed 's/^/              /; s/$/  (status lighting, kept)/'
+[ -z "$BRIGHT" ] || say "              LLAMADASH_LED_BRIGHTNESS=$BRIGHT"
 [ -z "$CTR" ] || say "              LLAMADASH_CONTAINER=$CTR  (llama-server container, kept)"
 if [ "$SERVICE" = y ]; then
 	say "  install   $UNIT_DIR/llamadash.service, enabled at boot"
@@ -431,6 +464,7 @@ mode=644
 		say
 		say "$LED_NOTE"
 		printf '%s' "$LED"
+		[ -z "$BRIGHT" ] || say "LLAMADASH_LED_BRIGHTNESS=$BRIGHT"
 	fi
 	if [ -n "$CTR" ]; then
 		say

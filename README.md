@@ -283,8 +283,9 @@ way to change one later; the chart scales the dashboard has learned
 (`LLAMADASH_AXIS_*`, see Charts) are carried over. The power supply question
 takes the wattage on the supply's label, for example `1000`; it fixes the top
 of the power chart and adds the share of it to the Energy panel's draw. Type
-`-` to skip it. The steps below do the same by hand. The installer does not set
-up the status lighting: for that, see the end of step 3.
+`-` to skip it. When the status lighting is on, it also asks for its
+brightness. It does not switch the lighting on or set up OpenRGB: for that,
+see the end of step 3. The steps below do the same by hand.
 
 Throughout, `server` is the machine running llama-server, `user` is your
 account on it, and the llama-server listens on `http://localhost:8080` there.
@@ -617,7 +618,7 @@ docker image rm llamadash-openrgb
 | Power shows GPU only, cost line says `(gpu, ...)` | CPU package power needs root, and a CPU with RAPL counters. |
 | No container line | `docker` is missing or the user may not use it; run as root or add the user to the `docker` group. Only the container publishing the server's port is shown, unless `LLAMADASH_CONTAINER` names it: check the name against `docker ps -a`. |
 | A red container that exited with `(128)` at boot, Docker saying "cannot assign requested address" | It was started before the network address it binds its port to existed. `docker start NAME` brings it up; publishing the port on `0.0.0.0` or `127.0.0.1` instead of a LAN address avoids it. |
-| No fans row | The kernel driver for the board's sensor chip is not loaded. The installer finds and loads it (step 7 of its questions). By hand: `sensors-detect` (package `lm-sensors`) names it, commonly `nct6775` or `it87`; `sudo modprobe nct6775` loads it and adding the name to `/etc/modules` makes it permanent. Several ASRock boards need `nct6683`, and on older kernels `modprobe nct6683 force=1` (unload it first with `rmmod nct6683`). The dashboard looks again every minute. GPU fans are in the GPU panel. |
+| No fans row | The kernel driver for the board's sensor chip is not loaded. The installer finds and loads it (question 8). By hand: `sensors-detect` (package `lm-sensors`) names it, commonly `nct6775` or `it87`; `sudo modprobe nct6775` loads it and adding the name to `/etc/modules` makes it permanent. Several ASRock boards need `nct6683`, and on older kernels `modprobe nct6683 force=1` (unload it first with `rmmod nct6683`). The dashboard looks again every minute. GPU fans are in the GPU panel. |
 | No llama-server process line | No process with the command name `llama-server` is visible on this machine. |
 | `db: off (...)` in the header | The database could not be opened; the dashboard runs without history. For `corrupt` or `not a database`: stop the dashboard, move the file aside (with its `-wal` and `-shm` files) and start again; a new one is created. |
 | `db: read-only` in the header | Another llamadash is recording to the same database. This copy takes over within 30 seconds of the other one quitting. |
